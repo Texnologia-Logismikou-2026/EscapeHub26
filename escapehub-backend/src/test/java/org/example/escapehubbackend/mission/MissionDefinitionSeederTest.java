@@ -116,11 +116,29 @@ class MissionDefinitionSeederTest {
         assertThat(outcomeB.solved()).isTrue();
         assertThat(outcomeB.newlyUnlockedPuzzles()).extracting(Puzzle::getCode).contains("puzzle-d");
 
-        // 3. Επίλυση τελικού χρηματοκιβωτίου (λειτουργεί και solo και σε ομάδα, case-insensitive)
-        var finalOutcome = ruleEngine.evaluateAttempt(
+        // 3. Τελικό χρηματοκιβώτιο σε Co-op (2 παίκτες): ο 1ος καταγράφει επιβεβαίωση 1/2, ο 2ος το ανοίγει
+        var firstFinalAttempt = ruleEngine.evaluateAttempt(
                 session, byCode.get("puzzle-d"), allPuzzles,
-                new PuzzleAttemptContext(1L, "nantes-73", null, null), now);
-        assertThat(finalOutcome.solved()).isTrue();
-        assertThat(finalOutcome.missionCompleted()).isTrue();
+                new PuzzleAttemptContext(1L, "nantes-73", null, null, 2), now);
+        assertThat(firstFinalAttempt.solved()).isFalse();
+        assertThat(firstFinalAttempt.missionCompleted()).isFalse();
+
+        var secondFinalAttempt = ruleEngine.evaluateAttempt(
+                session, byCode.get("puzzle-d"), allPuzzles,
+                new PuzzleAttemptContext(2L, "NANTES-73", null, null, 2), now);
+        assertThat(secondFinalAttempt.solved()).isTrue();
+        assertThat(secondFinalAttempt.missionCompleted()).isTrue();
+
+        // 4. Τελικό χρηματοκιβώτιο σε Solo (1 παίκτης): ολοκληρώνεται με 1 επιβεβαίωση
+        MissionSession soloSession = new MissionSession(11L, mission.getId());
+        ruleEngine.evaluateAttempt(soloSession, byCode.get("puzzle-a"), allPuzzles, new PuzzleAttemptContext(1L, "1870", null, null, 1), now);
+        ruleEngine.evaluateAttempt(soloSession, byCode.get("puzzle-b"), allPuzzles, new PuzzleAttemptContext(1L, "1797", null, null, 1), now);
+        ruleEngine.evaluateAttempt(soloSession, byCode.get("puzzle-c"), allPuzzles, new PuzzleAttemptContext(1L, "Nantes", null, null, 1), now);
+
+        var soloFinal = ruleEngine.evaluateAttempt(
+                soloSession, byCode.get("puzzle-d"), allPuzzles,
+                new PuzzleAttemptContext(1L, "nantes-73", null, null, 1), now);
+        assertThat(soloFinal.solved()).isTrue();
+        assertThat(soloFinal.missionCompleted()).isTrue();
     }
 }

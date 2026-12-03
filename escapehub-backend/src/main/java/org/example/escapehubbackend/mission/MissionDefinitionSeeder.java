@@ -60,9 +60,8 @@ public class MissionDefinitionSeeder implements ApplicationRunner {
     }
 
     private void seedPuzzlesForMission(Long persistedMissionId, MissionDefinition definition) {
-        Set<String> existingCodes = puzzleRepository.findByMissionId(persistedMissionId).stream()
-                .map(Puzzle::getCode)
-                .collect(Collectors.toSet());
+        Map<String, Puzzle> existingByCode = puzzleRepository.findByMissionId(persistedMissionId).stream()
+                .collect(Collectors.toMap(Puzzle::getCode, p -> p, (first, second) -> first));
 
         Map<String, String> rewardByPuzzleId = new HashMap<>();
         for (MissionDefinition.PuzzleDefinition puzzleDef : definition.puzzles()) {
@@ -76,14 +75,20 @@ public class MissionDefinitionSeeder implements ApplicationRunner {
                 : null;
 
         for (MissionDefinition.PuzzleDefinition puzzleDef : definition.puzzles()) {
-            if (existingCodes.contains(puzzleDef.id())) {
+            PuzzleType mappedType = mapPuzzleType(puzzleDef.type());
+            Puzzle existing = existingByCode.get(puzzleDef.id());
+            if (existing != null) {
+                if (existing.getType() != mappedType) {
+                    existing.setType(mappedType);
+                    puzzleRepository.save(existing);
+                }
                 continue;
             }
 
             Puzzle puzzle = new Puzzle(
                     persistedMissionId,
                     puzzleDef.id(),
-                    mapPuzzleType(puzzleDef.type()),
+                    mappedType,
                     extractExpectedAnswer(puzzleDef.validationRule()),
                     puzzleDef.rewardEvidenceId(),
                     puzzleDef.id().equals(finalPuzzleId),

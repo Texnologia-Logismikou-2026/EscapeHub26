@@ -13,23 +13,19 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * Client pour Wikidata :
- *   GET https://www.wikidata.org/wiki/Special:EntityData/{QID}.json
- * Wikimedia exige un User-Agent : il est ajouté par ExternalHttpClient.
- * Un snapshot est utilisé s'il existe ; sinon, l'API est appelée en direct.
- */
 @Component
 public class WikidataClient {
 
     static final String BASE_URL = "https://www.wikidata.org/wiki/Special:EntityData/";
+    static final String PLACE_OF_BIRTH = "P19";
     static final String FATHER = "P22";
     static final String MOTHER = "P25";
     static final String SPOUSE = "P26";
 
-    private static final Pattern QID = Pattern.compile("Q\\d+");   // "Q" + des chiffres
+    private static final Pattern QID = Pattern.compile("Q\\d+");
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
     private final ExternalHttpClient http;
@@ -40,28 +36,8 @@ public class WikidataClient {
         this.snapshots = snapshots;
     }
 
-    /**
-     * Récupère une personne et ses relations familiales.
-     * @param wikidataId ex. "Q47152" (peut venir de remote_ids d'Open Library)
-     */
     public PersonInfo getPerson(String wikidataId) {
-        // Sécurité : format de l'identifiant
-        if (wikidataId == null || !QID.matcher(wikidataId).matches()) {
-            throw new ExternalApiException(ExternalApiException.Reason.INVALID_INPUT,
-                    "Invalid Wikidata id: " + wikidataId);
-        }
-        // Snapshot d'abord, sinon appel en direct
-        String json = snapshots.find("wikidata/" + wikidataId)
-                .orElseGet(() -> http.get(URI.create(BASE_URL + wikidataId + ".json")));
-
-        EntityDataResponse response = parse(json);
-        if (response.entities() == null || response.entities().isEmpty()) {
-            throw new ExternalApiException(ExternalApiException.Reason.INVALID_RESPONSE,
-                    "No entity in Wikidata response for " + wikidataId);
-        }
-        // Wikidata peut répondre avec un identifiant redirigé (fiches fusionnées) :
-        // on prend donc la première entité, quelle que soit sa clé.
-        Entity entity = response.entities().values().iterator().next();
+        Entity entity = fetchEntity(wikidataId);
 
         return new PersonInfo(
                 entity.id() != null ? entity.id() : wikidataId,
@@ -71,7 +47,42 @@ public class WikidataClient {
                 relatedIds(entity, SPOUSE));
     }
 
-    /** Le nom en anglais, ou à défaut le premier nom disponible. */
+    /**
+     * Resolves Wikidata property P19 (place of birth) to its human-readable label (e.g. "Nantes").
+     */
+    public Optional<String> getPlaceOfBirthName(String wikidataId) {
+        if (wikidataId == null || !QID.matcher(wikidataId).matches()) {
+            return Optional.empty();
+        }
+        Entity entity = fetchEntity(wikidataId);
+        List<String> placeIds = relatedIds(entity, PLACE_OF_BIRTH);
+        if (placeIds.isEmpty()) {
+            return Optional.empty();
+        }
+        String placeQid = placeIds.get(0);
+        if (!QID.matcher(placeQid).matches()) {
+            return Optional.empty();
+        }
+        Entity placeEntity = fetchEntity(placeQid);
+        return Optional.ofNullable(label(placeEntity));
+    }
+
+    private Entity fetchEntity(String wikidataId) {
+        if (wikidataId == null || !QID.matcher(wikidataId).matches()) {
+            throw new ExternalApiException(ExternalApiException.Reason.INVALID_INPUT,
+                    "Invalid Wikidata id: " + wikidataId);
+        }
+        String json = snapshots.find("wikidata/" + wikidataId)
+                .orElseGet(() -> http.get(URI.create(BASE_URL + wikidataId + ".json")));
+
+        EntityDataResponse response = parse(json);
+        if (response.entities() == null || response.entities().isEmpty()) {
+            throw new ExternalApiException(ExternalApiException.Reason.INVALID_RESPONSE,
+                    "No entity in Wikidata response for " + wikidataId);
+        }
+        return response.entities().values().iterator().next();
+    }
+
     private static String label(Entity entity) {
         if (entity.labels() == null || entity.labels().isEmpty()) {
             return null;
@@ -83,10 +94,6 @@ public class WikidataClient {
         return entity.labels().values().iterator().next().value();
     }
 
-    /**
-     * Extrait les identifiants "Q..." d'une propriété de relation (ex. P22 = père).
-     * Chemin dans le JSON : claims -> P22 -> [ mainsnak -> datavalue -> value -> id ]
-     */
     private static List<String> relatedIds(Entity entity, String property) {
         if (entity.claims() == null) {
             return List.of();
@@ -95,17 +102,16 @@ public class WikidataClient {
         return claims.stream()
                 .map(Claim::mainsnak)
                 .filter(Objects::nonNull)
-                .map(Snak::datavalue)              // null pour "valeur inconnue"
+                .map(Snak::datavalue)
                 .filter(Objects::nonNull)
                 .map(DataValue::value)
-                .filter(Map.class::isInstance)     // la valeur doit être un objet { "id": ... }
+                .filter(Map.class::isInstance)
                 .map(value -> ((Map<?, ?>) value).get("id"))
                 .filter(String.class::isInstance)
                 .map(String.class::cast)
                 .toList();
     }
 
-    /** JSON -> objets Java. JSON invalide -> INVALID_RESPONSE. */
     private static EntityDataResponse parse(String json) {
         try {
             EntityDataResponse value = MAPPER.readValue(json, EntityDataResponse.class);
@@ -119,8 +125,6 @@ public class WikidataClient {
                     "Invalid JSON from Wikidata", e);
         }
     }
-
-    // --- La forme du JSON brut de Wikidata (seulement les champs utiles) ---
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record EntityDataResponse(Map<String, Entity> entities) {

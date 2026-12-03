@@ -10,6 +10,9 @@ public class PuzzleAttemptResponse {
     private List<String> newlyUnlockedPuzzleCodes;
     private boolean missionComplete;
     private Long durationSeconds;
+    private int collaborativeCount;
+    private int collaborativeRequired;
+    private String message;
 
     public PuzzleAttemptResponse() {
     }
@@ -51,4 +54,13 @@ public class PuzzleAttemptResponse {
     public Long isDurationSeconds() { return durationSeconds; }
     public void setDurationSeconds(Long durationSeconds) { this.durationSeconds = durationSeconds; }
     public void getDurationSeconds(Long durationSeconds) { this.durationSeconds = durationSeconds; }
+
+    public int getCollaborativeCount() { return collaborativeCount; }
+    public void setCollaborativeCount(int collaborativeCount) { this.collaborativeCount = collaborativeCount; }
+
+    public int getCollaborativeRequired() { return collaborativeRequired; }
+    public void setCollaborativeRequired(int collaborativeRequired) { this.collaborativeRequired = collaborativeRequired; }
+
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
 }
