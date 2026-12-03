@@ -27,6 +27,7 @@ public class CollaborativePuzzleValidator implements PuzzleValidator {
                 .filter(entry -> entry.startsWith(prefix))
                 .count();
 
-        return distinctContributors >= 2;
+        int required = Math.max(1, context.requiredContributors());
+        return distinctContributors >= required;
     }
 }

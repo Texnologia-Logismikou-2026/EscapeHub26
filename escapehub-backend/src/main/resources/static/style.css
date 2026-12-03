@@ -248,3 +248,16 @@ footer {
         margin-top: 20px;
     }
 }
+
+/* Co-op Role Banner & API Card */
+.role-banner { margin: 12px 0; padding: 12px 14px; border-radius: 8px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); }
+.role-header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; }
+.badge-coop { background: #0ea5e9; color: #0b1120; }
+.badge-solo { background: #64748b; color: #f8fafc; }
+.collab-status { padding: 8px 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); font-weight: 600; }
+.stage-button.recommended { border: 2px solid #0ea5e9; }
+.stage-button.active-stage { outline: 2px solid #f59e0b; }
+.api-result { margin-top: 10px; }
+.api-card { padding: 12px 14px; border-radius: 8px; background: rgba(148, 163, 184, 0.15); border: 1px solid rgba(148, 163, 184, 0.45); }
+.api-card p { margin: 4px 0; }

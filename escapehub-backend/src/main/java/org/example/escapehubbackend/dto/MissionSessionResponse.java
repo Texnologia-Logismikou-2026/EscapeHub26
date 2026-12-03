@@ -5,6 +5,7 @@ import org.example.escapehubbackend.model.SessionStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public class MissionSessionResponse {
     private Long id;
@@ -13,6 +14,7 @@ public class MissionSessionResponse {
     private SessionStatus status;
     private List<String> solvedPuzzles;
     private List<String> unlockedEvidence;
+    private Set<String> collaborativeContributions;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
     private Long completionTimeSeconds;
@@ -28,6 +30,7 @@ public class MissionSessionResponse {
         dto.setStatus(session.getStatus());
         dto.setSolvedPuzzles(session.getSolvedPuzzles());
         dto.setUnlockedEvidence(session.getUnlockedEvidence());
+        dto.setCollaborativeContributions(session.getCollaborativeContributions());
         dto.setStartedAt(session.getStartedAt());
         dto.setCompletedAt(session.getCompletedAt());
         dto.setCompletionTimeSeconds(session.getCompletionTimeSeconds());
@@ -80,6 +83,14 @@ public class MissionSessionResponse {
 
     public void setUnlockedEvidence(List<String> unlockedEvidence) {
         this.unlockedEvidence = unlockedEvidence;
+    }
+
+    public Set<String> getCollaborativeContributions() {
+        return collaborativeContributions;
+    }
+
+    public void setCollaborativeContributions(Set<String> collaborativeContributions) {
+        this.collaborativeContributions = collaborativeContributions;
     }
 
     public LocalDateTime getStartedAt() {

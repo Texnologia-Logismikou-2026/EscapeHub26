@@ -9,6 +9,8 @@ var selectedStageIndex = 0;
 var currentSession = null;
 var diaryNotes = [];
 var seconds = 0;
+var revealedCluesByCode = {}; // puzzle.code -> number of clues revealed
+var isSyncing = false;
 
 // -------------------- Persistence helpers --------------------
 function saveLocalState() {
@@ -53,7 +55,7 @@ function renderTeamState() {
     if (currentTeam) {
         teamNameEl.textContent = currentTeam.name + " (Team ID: " + currentTeam.id + ")";
         var members = (currentTeam.members || []).map(function (m) {
-            return m.username + " (" + m.role + ")";
+            return m.username + (m.role ? " (" + m.role + ")" : "");
         });
         membersEl.textContent = members.length > 0 ? "Members: " + members.join(", ") : "";
     } else {
@@ -71,6 +73,18 @@ async function extractErrorMessage(response, fallback) {
     }
 }
 
+function buildPuzzlesUrl(missionId) {
+    var url = "/api/missions/" + missionId + "/puzzles";
+    var params = [];
+    if (currentTeam && currentTeam.id != null) {
+        params.push("teamId=" + encodeURIComponent(currentTeam.id));
+    }
+    if (currentUser && currentUser.id != null) {
+        params.push("userId=" + encodeURIComponent(currentUser.id));
+    }
+    return params.length > 0 ? url + "?" + params.join("&") : url;
+}
+
 // -------------------- Navigation --------------------
 function showPage(pageId) {
     var pages = document.getElementsByClassName("page");
@@ -85,6 +99,9 @@ function showPage(pageId) {
         updateProgress();
     } else if (pageId === "gamePage" && currentTeam) {
         loadDiary();
+        if (currentSession) {
+            syncLiveState();
+        }
     }
 }
 
@@ -133,6 +150,7 @@ async function login(event) {
         };
         currentTeam = null;
         currentSession = null;
+        revealedCluesByCode = {};
         saveLocalState();
         renderUserState();
         renderTeamState();
@@ -174,6 +192,7 @@ async function register(event) {
         };
         currentTeam = null;
         currentSession = null;
+        revealedCluesByCode = {};
         saveLocalState();
         renderUserState();
         renderTeamState();
@@ -213,6 +232,7 @@ async function createTeam() {
         currentTeam = await res.json();
         currentSession = null;
         sessionsByMission = {};
+        revealedCluesByCode = {};
         saveLocalState();
         renderTeamState();
         loadDiary();
@@ -250,6 +270,7 @@ async function joinTeam() {
         currentTeam = await res.json();
         currentSession = null;
         sessionsByMission = {};
+        revealedCluesByCode = {};
         saveLocalState();
         renderTeamState();
         loadDiary();
@@ -273,7 +294,7 @@ async function loadMissions() {
         var loaded = [];
         for (var i = 0; i < missionData.length; i++) {
             var m = missionData[i];
-            var pRes = await fetch("/api/missions/" + m.id + "/puzzles");
+            var pRes = await fetch(buildPuzzlesUrl(m.id));
             var puzzles = pRes.ok ? await pRes.json() : [];
             loaded.push({
                 id: m.id,
@@ -349,6 +370,12 @@ async function selectMission(index) {
 
     var mission = missions[index];
     try {
+        // Refresh puzzles with current teamId + userId so Solo/Co-op roles are accurate
+        var pRes = await fetch(buildPuzzlesUrl(mission.id));
+        if (pRes.ok) {
+            mission.stages = await pRes.json();
+        }
+
         var res = await fetch("/api/sessions/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -372,6 +399,7 @@ async function selectMission(index) {
         document.getElementById("answerInput").value = "";
         showMessage("answerMessage", "");
 
+        renderRoleBanner();
         loadStages();
         loadDiary();
         updateProgress();
@@ -379,12 +407,20 @@ async function selectMission(index) {
         showPage("gamePage");
         updateTimer();
 
-        // Open first unlocked & unsolved stage (or stage 0)
+        // Open first unlocked & unsolved stage (preferring one recommended for player's role)
         var firstOpen = 0;
+        var foundRecommended = false;
         for (var i = 0; i < mission.stages.length; i++) {
-            if (isStageUnlocked(mission.stages[i]) && !isStageCompleted(mission.stages[i])) {
-                firstOpen = i;
-                break;
+            var st = mission.stages[i];
+            if (isStageUnlocked(st) && !isStageCompleted(st)) {
+                if (st.recommendedForRole) {
+                    firstOpen = i;
+                    foundRecommended = true;
+                    break;
+                }
+                if (!foundRecommended && firstOpen === 0) {
+                    firstOpen = i;
+                }
             }
         }
         if (mission.stages.length > 0) {
@@ -393,6 +429,26 @@ async function selectMission(index) {
     } catch (e) {
         alert("Could not connect to backend to start session.");
     }
+}
+
+function renderRoleBanner() {
+    var banner = document.getElementById("roleBanner");
+    if (selectedMissionIndex === null || !missions[selectedMissionIndex] || missions[selectedMissionIndex].stages.length === 0) {
+        banner.classList.add("hidden");
+        return;
+    }
+
+    var meta = missions[selectedMissionIndex].stages[0];
+    var mode = meta.mode || "SOLO";
+    var teamSize = meta.teamSize || 1;
+    var badge = document.getElementById("modeBadge");
+
+    badge.textContent = mode === "COOP" ? ("CO-OP (" + teamSize + " παίκτες)") : "SOLO MODE";
+    badge.className = "badge " + (mode === "COOP" ? "badge-coop" : "badge-solo");
+
+    document.getElementById("roleName").textContent = "Ρόλος: " + (meta.playerRole || "Ερευνητής");
+    document.getElementById("roleDescription").textContent = meta.playerRoleDescription || "";
+    banner.classList.remove("hidden");
 }
 
 function syncTimerFromSession(session) {
@@ -432,6 +488,24 @@ function isStageUnlocked(stage) {
     return true;
 }
 
+function getCollaborativeCount(stage) {
+    if (!currentSession || !currentSession.collaborativeContributions) return 0;
+    var prefix = stage.id + ":";
+    var count = 0;
+    for (var i = 0; i < currentSession.collaborativeContributions.length; i++) {
+        if (currentSession.collaborativeContributions[i].indexOf(prefix) === 0) {
+            count++;
+        }
+    }
+    return count;
+}
+
+function hasCurrentUserContributed(stage) {
+    if (!currentSession || !currentSession.collaborativeContributions || !currentUser) return false;
+    var key = stage.id + ":" + currentUser.id;
+    return currentSession.collaborativeContributions.indexOf(key) !== -1;
+}
+
 function loadStages() {
     var list = document.getElementById("stageList");
     list.innerHTML = "";
@@ -442,18 +516,32 @@ function loadStages() {
         var stage = stages[i];
         var completed = isStageCompleted(stage);
         var unlocked = isStageUnlocked(stage);
+        var req = stage.requiredContributors || 1;
+        var collabCount = getCollaborativeCount(stage);
 
         var button = document.createElement("button");
         button.className = "stage-button";
+
+        var roleTag = (stage.mode === "COOP" && stage.recommendedForRole && !completed) ? " ★" : "";
+        var collabTag = (!completed && unlocked && stage.type === "COLLABORATIVE" && req >= 2)
+            ? (" (" + collabCount + "/" + req + ")")
+            : "";
 
         if (completed) {
             button.textContent = "Stage " + (i + 1) + ": " + stage.title + " - Completed";
             button.classList.add("completed");
         } else if (unlocked) {
-            button.textContent = "Stage " + (i + 1) + ": " + stage.title + " - Open";
+            button.textContent = "Stage " + (i + 1) + ": " + stage.title + " - Open" + collabTag + roleTag;
+            if (stage.mode === "COOP" && stage.recommendedForRole) {
+                button.classList.add("recommended");
+            }
         } else {
             button.textContent = "Stage " + (i + 1) + ": " + stage.title + " - Locked";
             button.disabled = true;
+        }
+
+        if (i === selectedStageIndex) {
+            button.classList.add("active-stage");
         }
 
         button.onclick = (function (idx) {
@@ -461,6 +549,26 @@ function loadStages() {
         })(i);
 
         list.appendChild(button);
+    }
+}
+
+function renderCollabStatus(stage) {
+    var el = document.getElementById("collabStatus");
+    var req = stage.requiredContributors || 1;
+    if (stage.type !== "COLLABORATIVE" || req < 2) {
+        el.classList.add("hidden");
+        el.textContent = "";
+        return;
+    }
+
+    var count = getCollaborativeCount(stage);
+    el.classList.remove("hidden");
+    if (isStageCompleted(stage)) {
+        el.textContent = "Co-op Επιβεβαίωση: " + req + "/" + req + " — Ολοκληρώθηκε!";
+    } else if (hasCurrentUserContributed(stage)) {
+        el.textContent = "Co-op Επιβεβαίωση: " + count + "/" + req + " — Έχεις επιβεβαιώσει. Αναμονή συμπαίκτη...";
+    } else {
+        el.textContent = "Co-op Επιβεβαίωση: " + count + "/" + req + " — Απαιτείται υποβολή του σωστού κωδικού από 2 διαφορετικούς παίκτες.";
     }
 }
 
@@ -486,12 +594,15 @@ function openStage(index) {
     showMessage("answerMessage", isStageCompleted(stage) ? "Stage already completed!" : "");
     showMessage("clueMessage", "");
 
+    renderCollabStatus(stage);
+    loadStages();
     loadClues();
 }
 
 function loadClues() {
     var list = document.getElementById("clueList");
     list.innerHTML = "";
+    if (selectedMissionIndex === null) return;
 
     var stage = missions[selectedMissionIndex].stages[selectedStageIndex];
     var allClues = (stage.clues || []).slice();
@@ -508,12 +619,22 @@ function loadClues() {
     }
 
     stage._displayClues = allClues;
-    stage.revealedClues = 0;
+
+    // Reveal first clue automatically so asymmetric Co-op briefing is visible immediately
+    if (revealedCluesByCode[stage.code] == null) {
+        revealedCluesByCode[stage.code] = allClues.length > 0 ? 1 : 0;
+    }
+    var revealedCount = Math.min(revealedCluesByCode[stage.code], allClues.length);
+    revealedCluesByCode[stage.code] = revealedCount;
 
     for (var i = 0; i < allClues.length; i++) {
         var clue = document.createElement("p");
-        clue.textContent = "Clue " + (i + 1) + ": Hidden (click Reveal Hint)";
         clue.id = "clue" + i;
+        if (i < revealedCount) {
+            clue.textContent = "Clue " + (i + 1) + ": " + allClues[i];
+        } else {
+            clue.textContent = "Clue " + (i + 1) + ": Hidden (click Reveal Hint)";
+        }
         list.appendChild(clue);
     }
 }
@@ -522,15 +643,15 @@ function showNextClue() {
     if (selectedMissionIndex === null) return;
     var stage = missions[selectedMissionIndex].stages[selectedStageIndex];
     var clues = stage._displayClues || [];
+    var revealed = revealedCluesByCode[stage.code] || 0;
 
-    if (stage.revealedClues >= clues.length) {
+    if (revealed >= clues.length) {
         showMessage("clueMessage", "No more clues available.");
         return;
     }
 
-    var idx = stage.revealedClues;
-    document.getElementById("clue" + idx).textContent = "Clue " + (idx + 1) + ": " + clues[idx];
-    stage.revealedClues++;
+    document.getElementById("clue" + revealed).textContent = "Clue " + (revealed + 1) + ": " + clues[revealed];
+    revealedCluesByCode[stage.code] = revealed + 1;
     showMessage("clueMessage", "Clue revealed.");
 }
 
@@ -577,15 +698,17 @@ async function submitAnswer() {
 
         var outcome = await res.json();
 
-        if (outcome.solved) {
-            // Refresh session state from PostgreSQL
+        // Always refresh session state when solved OR when a collaborative contribution was recorded
+        if (outcome.solved || outcome.collaborativeCount > 0) {
             var sRes = await fetch("/api/sessions/" + currentSession.id);
             if (sRes.ok) {
                 currentSession = await sRes.json();
                 sessionsByMission[mission.id] = currentSession;
                 syncTimerFromSession(currentSession);
             }
+        }
 
+        if (outcome.solved) {
             if (outcome.missionComplete) {
                 showMessage("answerMessage", "Mission completed! Well done! Time: " + document.getElementById("timer").textContent);
             } else if (outcome.alreadySolved) {
@@ -598,14 +721,20 @@ async function submitAnswer() {
                 showMessage("answerMessage", "Correct answer!" + rewardText);
             }
 
+            renderCollabStatus(stage);
             loadStages();
             loadClues();
             renderMissionList();
             updateProgress();
-            loadDiary(); // Refresh diary to show auto-logged clue!
+            loadDiary();
         } else {
-            if (stage.type === "COLLABORATIVE") {
-                showMessage("answerMessage", "Submitted! Collaborative puzzles require 2 different team members to submit the correct answer.");
+            if (outcome.message) {
+                showMessage("answerMessage", outcome.message);
+                renderCollabStatus(stage);
+                loadStages();
+                loadDiary();
+            } else if (stage.type === "COLLABORATIVE") {
+                showMessage("answerMessage", "Λάθος κωδικός ή απαιτείται επιβεβαίωση από 2 μέλη της ομάδας.");
             } else {
                 showMessage("answerMessage", "Incorrect answer. Try again.");
             }
@@ -614,6 +743,73 @@ async function submitAnswer() {
         showMessage("answerMessage", "Could not connect to backend.");
     }
 }
+
+// -------------------- Live Sync Polling (Co-op real-time updates) --------------------
+async function syncLiveState() {
+    if (isSyncing || selectedMissionIndex === null || !currentSession) return;
+    var gameVisible = !document.getElementById("gamePage").classList.contains("hidden");
+    if (!gameVisible) return;
+
+    isSyncing = true;
+    try {
+        var mission = missions[selectedMissionIndex];
+        var prevCompleted = currentSession.status === "COMPLETED";
+        var prevEvidenceCount = (currentSession.unlockedEvidence || []).length;
+        var prevMode = mission.stages.length > 0 ? mission.stages[0].mode : null;
+        var prevTeamSize = mission.stages.length > 0 ? mission.stages[0].teamSize : 1;
+
+        var sRes = await fetch("/api/sessions/" + currentSession.id);
+        if (sRes.ok) {
+            currentSession = await sRes.json();
+            sessionsByMission[mission.id] = currentSession;
+            if (currentSession.status === "COMPLETED") {
+                syncTimerFromSession(currentSession);
+                updateTimer();
+            }
+        }
+
+        // Also re-check role/mode in case a 2nd teammate just joined the team
+        var pRes = await fetch(buildPuzzlesUrl(mission.id));
+        if (pRes.ok) {
+            mission.stages = await pRes.json();
+        }
+
+        var newEvidenceCount = (currentSession.unlockedEvidence || []).length;
+        var newMode = mission.stages.length > 0 ? mission.stages[0].mode : null;
+        var newTeamSize = mission.stages.length > 0 ? mission.stages[0].teamSize : 1;
+
+        renderRoleBanner();
+        loadStages();
+        updateProgress();
+
+        if (mission.stages[selectedStageIndex]) {
+            var activeStage = mission.stages[selectedStageIndex];
+            renderCollabStatus(activeStage);
+            if (newEvidenceCount !== prevEvidenceCount || newMode !== prevMode || newTeamSize !== prevTeamSize) {
+                loadClues();
+            }
+        }
+
+        if (!prevCompleted && currentSession.status === "COMPLETED") {
+            showMessage("answerMessage", "Mission completed by your team! Time: " + document.getElementById("timer").textContent);
+        }
+
+        await loadDiary();
+
+        var syncEl = document.getElementById("syncStatus");
+        if (syncEl) {
+            syncEl.textContent = "Live Sync: " + new Date().toLocaleTimeString();
+        }
+    } catch (e) {
+        // Ignore transient polling errors
+    } finally {
+        isSyncing = false;
+    }
+}
+
+setInterval(function () {
+    syncLiveState();
+}, 2500);
 
 // -------------------- Shared Diary (GET/POST/DELETE /api/diary) --------------------
 async function loadDiary() {
@@ -634,15 +830,11 @@ async function loadDiary() {
     }
 }
 
-async function addNote() {
-    var text = document.getElementById("diaryInput").value.trim();
-    if (!text) return;
-
+async function postDiaryText(text) {
     if (!currentTeam || !currentUser) {
         alert("Please log in and join a team before adding diary notes.");
-        return;
+        return false;
     }
-
     try {
         var res = await fetch("/api/diary", {
             method: "POST",
@@ -653,13 +845,22 @@ async function addNote() {
                 content: text
             })
         });
-
         if (res.ok) {
-            document.getElementById("diaryInput").value = "";
-            loadDiary();
+            await loadDiary();
+            return true;
         }
     } catch (e) {
         alert("Could not save diary note to backend.");
+    }
+    return false;
+}
+
+async function addNote() {
+    var text = document.getElementById("diaryInput").value.trim();
+    if (!text) return;
+    var ok = await postDiaryText(text);
+    if (ok) {
+        document.getElementById("diaryInput").value = "";
     }
 }
 
@@ -760,29 +961,97 @@ setInterval(function () {
     }
 }, 1000);
 
-// -------------------- Backend Search & Status --------------------
-function searchAPI() {
+// -------------------- Public API Investigation Tool (GET /api/books/investigate) --------------------
+function addApiLine(container, label, value) {
+    if (value == null || value === "") return;
+    var p = document.createElement("p");
+    var strong = document.createElement("strong");
+    strong.textContent = label + ": ";
+    p.appendChild(strong);
+    p.appendChild(document.createTextNode(String(value)));
+    container.appendChild(p);
+}
+
+async function searchAPI() {
     var searchText = document.getElementById("searchInput").value.trim();
-    var result = document.getElementById("searchResult");
+    var container = document.getElementById("searchResult");
+    container.innerHTML = "";
 
     if (!searchText) {
-        result.textContent = "Please enter something to search.";
+        container.textContent = "Εισήγαγε τίτλο βιβλίου, συγγραφέα ή Wikidata ID (π.χ. Q33977).";
         return;
     }
 
-    result.textContent = "Searching...";
+    container.textContent = "Αναζήτηση σε Open Library & Wikidata...";
 
-    fetch("/api/search?query=" + encodeURIComponent(searchText))
-        .then(function (response) {
-            if (!response.ok) throw new Error("Search failed");
-            return response.json();
-        })
-        .then(function (data) {
-            result.textContent = data.message || "Search completed.";
-        })
-        .catch(function () {
-            result.textContent = "Could not connect to the backend.";
-        });
+    try {
+        var res = await fetch("/api/books/investigate?query=" + encodeURIComponent(searchText));
+        if (!res.ok) throw new Error("Investigation request failed");
+        var data = await res.json();
+        container.innerHTML = "";
+
+        if (!data.found) {
+            var errP = document.createElement("p");
+            errP.className = "message";
+            errP.textContent = data.message || "Δεν βρέθηκαν αποτελέσματα.";
+            container.appendChild(errP);
+            return;
+        }
+
+        var card = document.createElement("div");
+        card.className = "api-card";
+
+        var summaryParts = [];
+        addApiLine(card, "Πηγή", data.source);
+
+        if (data.book) {
+            addApiLine(card, "Βιβλίο (Open Library)", data.book.title);
+            if (data.book.firstPublishYear != null) {
+                addApiLine(card, "Έτος 1ης έκδοσης", data.book.firstPublishYear);
+                summaryParts.push(data.book.title + " (" + data.book.firstPublishYear + ")");
+            }
+            if (data.book.authorNames && data.book.authorNames.length > 0) {
+                addApiLine(card, "Συγγραφείς", data.book.authorNames.join(", "));
+            }
+        }
+
+        if (data.author) {
+            addApiLine(card, "Συγγραφέας (Open Library)", data.author.name + " [" + data.author.key + "]");
+            if (data.author.birthDate) {
+                addApiLine(card, "Γέννηση", data.author.birthDate);
+                summaryParts.push(data.author.name + " born " + data.author.birthDate);
+            }
+            if (data.author.deathDate) {
+                addApiLine(card, "Θάνατος", data.author.deathDate);
+            }
+            if (data.author.wikidataId) {
+                addApiLine(card, "Wikidata ID", data.author.wikidataId);
+            }
+        }
+
+        if (data.person) {
+            addApiLine(card, "Οντότητα (Wikidata)", (data.person.name || "") + " [" + data.person.wikidataId + "]");
+            if (data.person.placeOfBirth) {
+                addApiLine(card, "Τόπος γέννησης (P19)", data.person.placeOfBirth);
+                summaryParts.push((data.person.name || data.person.wikidataId) + " P19: " + data.person.placeOfBirth);
+            }
+        }
+
+        if (currentTeam && currentUser && summaryParts.length > 0) {
+            var shareBtn = document.createElement("button");
+            shareBtn.type = "button";
+            shareBtn.className = "secondary-button";
+            shareBtn.textContent = "Αποθήκευση στο Shared Diary";
+            shareBtn.onclick = function () {
+                postDiaryText("[API] " + summaryParts.join(" | "));
+            };
+            card.appendChild(shareBtn);
+        }
+
+        container.appendChild(card);
+    } catch (e) {
+        container.textContent = "Αδυναμία σύνδεσης με το backend.";
+    }
 }
 
 function checkBackend() {

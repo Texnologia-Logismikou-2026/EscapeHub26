@@ -120,6 +120,15 @@
             <div class="game-info">
                 <p>Time: <span id="timer">00:00</span></p>
                 <p>Stage: <span id="stageNumber">-</span></p>
+                <p id="syncStatus" class="small-text">Live Sync: Ready</p>
+            </div>
+
+            <div id="roleBanner" class="role-banner hidden">
+                <div class="role-header">
+                    <span id="modeBadge" class="badge badge-solo">SOLO</span>
+                    <strong id="roleName"></strong>
+                </div>
+                <p id="roleDescription" class="small-text"></p>
             </div>
 
             <h3>Stages</h3>
@@ -128,9 +137,10 @@
             <div id="stageContent" class="hidden">
                 <h3 id="stageTitle">Stage 1</h3>
                 <p id="stageDescription"></p>
+                <p id="collabStatus" class="collab-status hidden"></p>
 
                 <div class="panel clue-panel">
-                    <h3>Clues</h3>
+                    <h3>Clues &amp; Unlocked Evidence</h3>
                     <div id="clueList"></div>
                     <button onclick="showNextClue()" class="secondary-button">Reveal Hint</button>
                     <p id="clueMessage" class="small-text"></p>
@@ -145,16 +155,19 @@
         </div>
 
         <div class="panel">
-            <h3>API Search</h3>
-            <p>Search using the backend demo endpoint.</p>
-            <input id="searchInput" type="text" placeholder="Enter a search term">
-            <button onclick="searchAPI()" class="main-button">Search</button>
-            <p id="searchResult" class="message"></p>
+            <h3>Public API Investigation Tool (Open Library &amp; Wikidata)</h3>
+            <p class="small-text">
+                Αναζήτησε τίτλο βιβλίου (π.χ. <em>Twenty Thousand Leagues Under the Sea</em>),
+                συγγραφέα (π.χ. <em>Mary Shelley</em>) ή Wikidata ID (π.χ. <em>Q33977</em>).
+            </p>
+            <input id="searchInput" type="text" placeholder="e.g. Twenty Thousand Leagues Under the Sea, Mary Shelley, Q33977">
+            <button onclick="searchAPI()" class="main-button">Investigate</button>
+            <div id="searchResult" class="api-result"></div>
         </div>
 
         <div class="panel">
             <h3>Shared Diary</h3>
-            <p>Add a note for your team.</p>
+            <p>Add a note or share findings with your team (auto-syncs live).</p>
             <input id="diaryInput" type="text" placeholder="Write a note">
             <button onclick="addNote()" class="main-button">Add Note</button>
             <ul id="diaryList"></ul>
@@ -167,7 +180,7 @@
 
         <div class="panel">
             <h3>Overall Progress</h3>
-            <p id="progressText">0 of 9 stages completed</p>
+            <p id="progressText">0 of 4 stages completed</p>
             <div class="progress-background">
                 <div id="progressBar" class="progress-bar"></div>
             </div>
