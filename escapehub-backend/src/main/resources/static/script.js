@@ -88,6 +88,19 @@ function showPage(pageId) {
     }
 }
 
+// -------------------- Account panel switching --------------------
+function showRegister() {
+    document.getElementById("loginPanel").classList.add("hidden");
+    document.getElementById("registerPanel").classList.remove("hidden");
+    showMessage("loginMessage", "");
+}
+
+function showLogin() {
+    document.getElementById("registerPanel").classList.add("hidden");
+    document.getElementById("loginPanel").classList.remove("hidden");
+    showMessage("loginMessage", "");
+}
+
 // -------------------- Auth (POST /api/auth/login & /register) --------------------
 async function login(event) {
     event.preventDefault();

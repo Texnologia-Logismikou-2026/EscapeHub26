@@ -1,4 +1,3 @@
-
 /* General page styling */
 * {
     box-sizing: border-box;
@@ -68,7 +67,7 @@ main {
 }
 
 .hidden {
-    display: none;
+    display: none !important;
 }
 
 .panel {
@@ -88,6 +87,32 @@ main {
 
 .form-panel {
     max-width: 100%;
+}
+
+/* Account panels */
+.account-panel {
+    max-width: 480px;
+    margin: 18px auto;
+}
+
+.account-switch {
+    margin: 20px 0 0;
+    text-align: center;
+    color: #E8E0CE;
+}
+
+.account-switch button {
+    background: none;
+    border: none;
+    color: #C49A55;
+    padding: 4px;
+    font: inherit;
+    text-decoration: underline;
+}
+
+.account-switch button:hover {
+    background: none;
+    color: #E8E0CE;
 }
 
 label {

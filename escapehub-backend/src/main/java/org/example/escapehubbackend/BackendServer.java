@@ -25,11 +25,12 @@ public class BackendServer {
 
     public static void main(String[] args) throws IOException {
 
+        // Create one server
         HttpServer server = HttpServer.create(
                 new InetSocketAddress(8080), 0
         );
 
-        // Frontend files
+        // Frontend
         server.createContext("/", exchange -> {
 
             String path = exchange.getRequestURI().getPath();
@@ -46,8 +47,8 @@ public class BackendServer {
                     || !Files.exists(file)
                     || Files.isDirectory(file)) {
 
-                sendResponse(exchange, 404, "File not found",
-                        "text/plain");
+                sendResponse(exchange, 404,
+                        "File not found", "text/plain");
                 return;
             }
 
@@ -77,23 +78,18 @@ public class BackendServer {
         // Backend test
         server.createContext("/api/test", exchange -> {
 
-            if (!handleCors(exchange)) {
-                return;
-            }
+            if (!handleCors(exchange)) return;
 
             String response =
                     "{\"status\":\"success\",\"message\":\"Backend connected!\"}";
 
-            sendResponse(exchange, 200, response,
-                    "application/json");
+            sendResponse(exchange, 200, response, "application/json");
         });
 
-        // Backend search
+        // Search
         server.createContext("/api/search", exchange -> {
 
-            if (!handleCors(exchange)) {
-                return;
-            }
+            if (!handleCors(exchange)) return;
 
             String query = "";
             String request = exchange.getRequestURI().getRawQuery();
@@ -108,16 +104,13 @@ public class BackendServer {
             String response =
                     "{\"message\":\"Escape Hub search is ready.\"}";
 
-            sendResponse(exchange, 200, response,
-                    "application/json");
+            sendResponse(exchange, 200, response, "application/json");
         });
 
         // Git information
         server.createContext("/actuator/info", exchange -> {
 
-            if (!handleCors(exchange)) {
-                return;
-            }
+            if (!handleCors(exchange)) return;
 
             String version = getGitInfo(
                     "rev-parse", "--short", "HEAD"
@@ -132,8 +125,7 @@ public class BackendServer {
             );
 
             String date = getGitInfo(
-                    "log", "-1", "--date=short",
-                    "--pretty=%cd"
+                    "log", "-1", "--date=short", "--pretty=%cd"
             );
 
             String response =
@@ -144,19 +136,20 @@ public class BackendServer {
                             "\"date\":\"" + escapeJson(date) + "\"" +
                             "}}";
 
-            sendResponse(exchange, 200, response,
-                    "application/json");
+            sendResponse(exchange, 200, response, "application/json");
         });
 
+        // Start server
         server.start();
 
         System.out.println("Escape Hub is running!");
         System.out.println("Frontend: http://localhost:8080");
         System.out.println("Backend: http://localhost:8080/api/test");
+        System.out.println("Search: http://localhost:8080/api/search?query=test");
         System.out.println("Git information: http://localhost:8080/actuator/info");
     }
 
-    // Gets information from Git
+    // Get Git information
     private static String getGitInfo(String... command) {
 
         try {
@@ -166,16 +159,13 @@ public class BackendServer {
             fullCommand[1] = "-C";
             fullCommand[2] = PROJECT_FOLDER.toString();
 
-            System.arraycopy(command, 0, fullCommand, 3,
-                    command.length);
+            System.arraycopy(command, 0, fullCommand, 3, command.length);
 
             Process process = new ProcessBuilder(fullCommand)
                     .redirectErrorStream(true)
                     .start();
 
-            boolean finished = process.waitFor(
-                    5, TimeUnit.SECONDS
-            );
+            boolean finished = process.waitFor(5, TimeUnit.SECONDS);
 
             if (!finished) {
                 process.destroyForcibly();
@@ -198,7 +188,7 @@ public class BackendServer {
         }
     }
 
-    // Makes text safe for JSON
+    // Make text safe for JSON
     private static String escapeJson(String text) {
 
         return text.replace("\\", "\\\\")
@@ -207,25 +197,27 @@ public class BackendServer {
                 .replace("\r", "\\r");
     }
 
-    // Allows frontend and backend communication
+    // Handle frontend/backend communication
     private static boolean handleCors(HttpExchange exchange)
             throws IOException {
 
-        String origin = exchange.getRequestHeaders()
-                .getFirst("Origin");
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
 
         if ("http://localhost:8080".equals(origin)
                 || "http://127.0.0.1:8080".equals(origin)) {
 
-            exchange.getResponseHeaders()
-                    .set("Access-Control-Allow-Origin", origin);
+            exchange.getResponseHeaders().set(
+                    "Access-Control-Allow-Origin", origin
+            );
         }
 
-        exchange.getResponseHeaders()
-                .set("Access-Control-Allow-Methods", "GET, OPTIONS");
+        exchange.getResponseHeaders().set(
+                "Access-Control-Allow-Methods", "GET, OPTIONS"
+        );
 
-        exchange.getResponseHeaders()
-                .set("Access-Control-Allow-Headers", "Content-Type");
+        exchange.getResponseHeaders().set(
+                "Access-Control-Allow-Headers", "Content-Type"
+        );
 
         if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(204, -1);
@@ -242,7 +234,7 @@ public class BackendServer {
         return true;
     }
 
-    // Sends responses
+    // Send response
     private static void sendResponse(
             HttpExchange exchange,
             int status,
