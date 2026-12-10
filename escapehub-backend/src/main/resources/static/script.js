@@ -38,6 +38,14 @@ function restoreLocalState() {
     }
     renderUserState();
     renderTeamState();
+    renderProfile();
+    // A saved login opens the hub; otherwise only the welcome/login screen is shown.
+    if (currentUser) {
+        showPage("hubPage");
+    } else {
+        currentTeam = null;
+        showPage("loginPage");
+    }
 }
 
 function renderUserState() {
@@ -64,6 +72,49 @@ function renderTeamState() {
     }
 }
 
+function renderProfile() {
+    var profileArea = document.getElementById("profileArea");
+    var usernameEl = document.getElementById("profileUsername");
+    var idEl = document.getElementById("profileId");
+    var teamEl = document.getElementById("profileTeam");
+    var welcomeNameEl = document.getElementById("hubWelcomeName");
+    var avatarEl = document.getElementById("profileAvatar");
+
+    if (profileArea) profileArea.classList.toggle("hidden", !currentUser);
+    if (usernameEl) usernameEl.textContent = currentUser ? currentUser.username : "";
+    if (idEl) idEl.textContent = currentUser ? String(currentUser.id) : "";
+    if (teamEl) teamEl.textContent = currentTeam ? currentTeam.name : "No team yet";
+    if (welcomeNameEl) welcomeNameEl.textContent = currentUser ? currentUser.username : "Investigator";
+    if (avatarEl) avatarEl.textContent = currentUser && currentUser.username ? currentUser.username.charAt(0).toUpperCase() : "U";
+}
+
+function toggleProfileMenu() {
+    var menu = document.getElementById("profileDropdown");
+    if (menu) menu.classList.toggle("hidden");
+}
+
+function logout() {
+    currentUser = null;
+    currentTeam = null;
+    currentSession = null;
+    selectedMissionIndex = null;
+    selectedStageIndex = 0;
+    sessionsByMission = {};
+    revealedCluesByCode = {};
+    diaryNotes = [];
+    saveLocalState();
+    renderUserState();
+    renderTeamState();
+    renderProfile();
+
+    var menu = document.getElementById("profileDropdown");
+    if (menu) menu.classList.add("hidden");
+
+    showPage("loginPage");
+    showLogin();
+    showMessage("loginMessage", "You have been logged out.");
+}
+
 async function extractErrorMessage(response, fallback) {
     try {
         var data = await response.json();
@@ -87,21 +138,39 @@ function buildPuzzlesUrl(missionId) {
 
 // -------------------- Navigation --------------------
 function showPage(pageId) {
+    // Prevent access to game pages before authentication.
+    if (pageId !== "loginPage" && !currentUser) {
+        pageId = "loginPage";
+    }
+
     var pages = document.getElementsByClassName("page");
     for (var i = 0; i < pages.length; i++) {
         pages[i].classList.add("hidden");
     }
-    document.getElementById(pageId).classList.remove("hidden");
+
+    var target = document.getElementById(pageId);
+    if (target) target.classList.remove("hidden");
+
+    var nav = document.getElementById("mainNav");
+    if (nav) nav.classList.toggle("hidden", !currentUser);
+
+    // Highlight the nav button of the current page (game screen counts as Missions)
+    var navTarget = pageId === "gamePage" ? "missionsPage" : pageId;
+    document.querySelectorAll("#mainNav .nav-button").forEach(function (btn) {
+        btn.classList.toggle("active", btn.getAttribute("onclick") === "showPage('" + navTarget + "')");
+    });
+
+    renderProfile();
 
     if (pageId === "missionsPage") {
         loadMissions();
     } else if (pageId === "progressPage") {
         updateProgress();
+    } else if (pageId === "teamsPage") {
+        renderTeamState();
     } else if (pageId === "gamePage" && currentTeam) {
         loadDiary();
-        if (currentSession) {
-            syncLiveState();
-        }
+        if (currentSession) syncLiveState();
     }
 }
 
@@ -154,8 +223,9 @@ async function login(event) {
         saveLocalState();
         renderUserState();
         renderTeamState();
-        showMessage("loginMessage", "Login successful! Welcome, " + currentUser.username + ".");
+        renderProfile();
         document.getElementById("loginPassword").value = "";
+        showPage("hubPage");
     } catch (e) {
         showMessage("loginMessage", "Could not connect to backend.");
     }
@@ -196,9 +266,10 @@ async function register(event) {
         saveLocalState();
         renderUserState();
         renderTeamState();
-        showMessage("loginMessage", "Account created and saved to database! Logged in as " + currentUser.username + ".");
+        renderProfile();
         document.getElementById("registerUsername").value = "";
         document.getElementById("registerPassword").value = "";
+        showPage("hubPage");
     } catch (e) {
         showMessage("loginMessage", "Could not connect to backend.");
     }
@@ -235,6 +306,7 @@ async function createTeam() {
         revealedCluesByCode = {};
         saveLocalState();
         renderTeamState();
+        renderProfile();
         loadDiary();
         showMessage("teamMessage", "Team '" + currentTeam.name + "' created and saved!");
         document.getElementById("newTeamName").value = "";
@@ -273,6 +345,7 @@ async function joinTeam() {
         revealedCluesByCode = {};
         saveLocalState();
         renderTeamState();
+        renderProfile();
         loadDiary();
         showMessage("teamMessage", "Joined team '" + currentTeam.name + "'!");
         document.getElementById("joinTeamName").value = "";
@@ -1079,3 +1152,14 @@ restoreLocalState();
 loadMissions();
 loadDiary();
 checkBackend();
+
+var profileButton = document.getElementById("profileButton");
+if (profileButton) profileButton.addEventListener("click", toggleProfileMenu);
+
+document.addEventListener("click", function (event) {
+    var area = document.getElementById("profileArea");
+    var menu = document.getElementById("profileDropdown");
+    if (area && menu && !area.contains(event.target)) {
+        menu.classList.add("hidden");
+    }
+});
