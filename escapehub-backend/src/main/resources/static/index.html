@@ -3,206 +3,139 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101815">
     <title>Escape Hub</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-<header>
+<header class="topbar">
     <div class="header-content">
-        <h1>Escape Hub</h1>
-        <nav>
-            <button onclick="showPage('loginPage')">Account</button>
-            <button onclick="showPage('teamsPage')">Teams</button>
-            <button onclick="showPage('missionsPage')">Missions</button>
-            <button onclick="showPage('gamePage')">Gameplay</button>
-            <button onclick="showPage('progressPage')">Progress</button>
+        <a class="brand" href="#" onclick="showPage('hubPage'); return false;">EscapeHub</a>
+        <nav id="mainNav" aria-label="Main navigation">
+            <button class="nav-button active" onclick="showPage('hubPage')">Hub</button>
+            <button class="nav-button" onclick="showPage('teamsPage')">Teams</button>
+            <button class="nav-button" onclick="showPage('missionsPage')">Missions</button>
+            <button class="nav-button" onclick="showPage('progressPage')">Progress</button>
         </nav>
+        <div id="profileArea" class="profile-area hidden">
+            <button id="profileButton" class="profile-button" type="button" aria-label="Open profile menu">
+                <span class="avatar" id="profileAvatar">U</span><span>Your Profile</span><span class="chevron">⌄</span>
+            </button>
+            <div id="profileDropdown" class="profile-dropdown hidden">
+                <p class="dropdown-eyebrow">PLAYER PROFILE</p>
+                <strong id="profileUsername">Player</strong>
+                <p class="profile-detail">ID: <span id="profileId"></span></p>
+                <p class="profile-detail">Team: <span id="profileTeam">No team yet</span></p>
+                <button type="button" class="logout-button" onclick="logout()">Log out</button>
+            </div>
+        </div>
     </div>
 </header>
 
 <main>
-
-    <!-- Login and register -->
-    <section id="loginPage" class="page">
-        <h2>Welcome to Escape Hub</h2>
-        <p>Log in or create an account to continue.</p>
-
-        <!-- Login is visible by default -->
-        <div id="loginPanel" class="panel form-panel account-panel">
-            <h3>Login</h3>
-
-            <form onsubmit="login(event)">
-                <label for="loginUsername">Username</label>
-                <input id="loginUsername" type="text"
-                       placeholder="Enter username" required>
-
-                <label for="loginPassword">Password</label>
-                <input id="loginPassword" type="password"
-                       placeholder="Enter password" required>
-
-                <button type="submit" class="main-button">Login</button>
-            </form>
-
-            <p class="account-switch">
-                Don't have an account?
-                <button type="button" onclick="showRegister()">Register</button>
-            </p>
+    <!-- Welcome / authentication -->
+    <section id="loginPage" class="page auth-page">
+        <div class="auth-copy">
+            <h1>Welcome to <span>EscapeHub</span></h1>
         </div>
-
-        <!-- Register is hidden until requested -->
-        <div id="registerPanel" class="panel form-panel account-panel hidden">
-            <h3>Register</h3>
-
+        <div id="loginPanel" class="panel form-panel account-panel auth-card">
+            <p class="card-kicker">WELCOME BACK</p>
+            <h2>Sign in</h2>
+            <p class="muted">Continue where your investigation left off.</p>
+            <form onsubmit="login(event)">
+                <label for="loginUsername">Username or email</label>
+                <input id="loginUsername" type="text" placeholder="Enter your username" autocomplete="username" required>
+                <label for="loginPassword">Password</label>
+                <input id="loginPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required>
+                <button type="submit" class="main-button full-button">Enter Escape Hub <span>→</span></button>
+            </form>
+            <p class="account-switch">New to Escape Hub? <button type="button" onclick="showRegister()">Create an account</button></p>
+        </div>
+        <div id="registerPanel" class="panel form-panel account-panel auth-card hidden">
+            <p class="card-kicker">JOIN THE INVESTIGATION</p>
+            <h2>Create account</h2>
+            <p class="muted">Your next great escape begins with a name.</p>
             <form onsubmit="register(event)">
                 <label for="registerUsername">Username</label>
-                <input id="registerUsername" type="text"
-                       placeholder="Choose a username" required>
-
+                <input id="registerUsername" type="text" placeholder="Choose a username" autocomplete="username" required>
                 <label for="registerPassword">Password</label>
-                <input id="registerPassword" type="password"
-                       placeholder="Choose a password" required>
-
-                <button type="submit" class="main-button">Register</button>
+                <input id="registerPassword" type="password" placeholder="Choose a password" autocomplete="new-password" required>
+                <button type="submit" class="main-button full-button">Create account <span>→</span></button>
             </form>
-
-            <p class="account-switch">
-                Already have an account?
-                <button type="button" onclick="showLogin()">Login</button>
-            </p>
+            <p class="account-switch">Already have an account? <button type="button" onclick="showLogin()">Sign in</button></p>
         </div>
+        <p id="loginMessage" class="message auth-message"></p>
+        <p id="currentUser" class="small-text hidden">Not logged in</p>
+    </section>
 
-        <p id="loginMessage" class="message"></p>
-        <p id="currentUser" class="small-text">Not logged in</p>
+    <!-- Authenticated landing hub -->
+    <section id="hubPage" class="page hidden">
+        <div class="hub-hero">
+            <div>
+                <p class="eyebrow">ESCAPE HUB / COMMAND CENTRE</p>
+                <h1>Welcome back, <span id="hubWelcomeName">Investigator</span>.</h1>
+                <p class="hub-subtitle">Your next mystery is waiting. Gather your team and begin.</p>
+            </div>
+            <div class="hero-emblem" aria-hidden="true"><span>✦</span><small>CASE<br>FILES</small></div>
+        </div>
+        <div class="section-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>Choose your next move</h2></div></div>
+        <div class="hub-grid">
+            <button class="hub-card" onclick="showPage('teamsPage')"><span class="hub-icon">♟</span><span class="hub-card-label">01 / SQUAD</span><strong>Teams</strong><span class="hub-card-copy">Create a team or join forces with other investigators.</span><span class="hub-card-link">Manage team <b>→</b></span></button>
+            <button class="hub-card featured" onclick="showPage('missionsPage')"><span class="hub-icon">⌕</span><span class="hub-card-label">02 / OPERATIONS</span><strong>Missions</strong><span class="hub-card-copy">Explore active cases, uncover clues and solve the mystery.</span><span class="hub-card-link">Browse missions <b>→</b></span></button>
+            <button class="hub-card" onclick="showPage('progressPage')"><span class="hub-icon">◷</span><span class="hub-card-label">03 / RECORD</span><strong>Progress</strong><span class="hub-card-copy">Review completed stages and track your team's journey.</span><span class="hub-card-link">View progress <b>→</b></span></button>
+        </div>
+        <div class="hub-bottom-note"><span class="status-dot"></span> SYSTEM READY <span class="note-divider">/</span> YOUR INVESTIGATION SPACE IS ACTIVE</div>
     </section>
 
     <!-- Teams -->
-    <section id="teamsPage" class="page hidden">
-        <h2>Teams</h2>
-
-        <div class="panel">
-            <h3>Your Team</h3>
-            <p id="teamName">You are not in a team yet.</p>
-            <p id="teamMembers" class="small-text"></p>
-        </div>
-
+    <section id="teamsPage" class="page content-page hidden">
+        <div class="page-heading"><p class="eyebrow">SQUAD MANAGEMENT</p><h1>Your <span>Team</span></h1><p>Every great escape is better solved together.</p></div>
+        <div class="panel team-summary"><p class="card-kicker">CURRENT SQUAD</p><h2 id="teamName">You are not in a team yet.</h2><p id="teamMembers" class="small-text"></p></div>
         <div class="two-columns">
-            <div class="panel">
-                <h3>Create a Team</h3>
-                <input id="newTeamName" type="text" placeholder="Enter a team name">
-                <button onclick="createTeam()" class="main-button">Create Team</button>
-            </div>
-
-            <div class="panel">
-                <h3>Join a Team</h3>
-                <input id="joinTeamName" type="text" placeholder="Enter team name">
-                <button onclick="joinTeam()" class="main-button">Join Team</button>
-            </div>
+            <div class="panel"><p class="card-kicker">START A SQUAD</p><h3>Create a Team</h3><p class="muted">Give your investigation team a name.</p><input id="newTeamName" type="text" placeholder="Enter a team name"><button onclick="createTeam()" class="main-button">Create Team <span>→</span></button></div>
+            <div class="panel"><p class="card-kicker">JOIN THE OTHERS</p><h3>Join a Team</h3><p class="muted">Already have a team name? Join them here.</p><input id="joinTeamName" type="text" placeholder="Enter team name"><button onclick="joinTeam()" class="main-button">Join Team <span>→</span></button></div>
         </div>
-
         <p id="teamMessage" class="message"></p>
+        <button class="text-back" onclick="showPage('hubPage')">← Back to hub</button>
     </section>
 
     <!-- Mission catalogue -->
-    <section id="missionsPage" class="page hidden">
-        <h2>Mission Catalogue</h2>
-        <p>Choose a mission to start playing.</p>
+    <section id="missionsPage" class="page content-page hidden">
+        <div class="page-heading"><p class="eyebrow">AVAILABLE OPERATIONS</p><h1>Mission <span>Catalogue</span></h1><p>Choose a mission, assemble your team and follow the evidence.</p></div>
         <div id="missionList" class="mission-list"></div>
+        <button class="text-back" onclick="showPage('hubPage')">← Back to hub</button>
     </section>
 
-    <!-- Gameplay -->
-    <section id="gamePage" class="page hidden">
-        <h2>Gameplay</h2>
-
-        <div class="panel">
-            <h3 id="selectedMission">No mission selected</h3>
-
-            <div class="game-info">
-                <p>Time: <span id="timer">00:00</span></p>
-                <p>Stage: <span id="stageNumber">-</span></p>
-                <p id="syncStatus" class="small-text">Live Sync: Ready</p>
-            </div>
-
-            <div id="roleBanner" class="role-banner hidden">
-                <div class="role-header">
-                    <span id="modeBadge" class="badge badge-solo">SOLO</span>
-                    <strong id="roleName"></strong>
-                </div>
-                <p id="roleDescription" class="small-text"></p>
-            </div>
-
-            <h3>Stages</h3>
-            <div id="stageList" class="stage-list"></div>
-
+    <!-- Gameplay: opened after selecting a mission -->
+    <section id="gamePage" class="page content-page hidden">
+        <div class="page-heading"><p class="eyebrow">ACTIVE OPERATION</p><h1>Mission <span>Gameplay</span></h1><p>Study the evidence carefully. Every detail could matter.</p></div>
+        <div class="panel game-main-panel">
+            <h2 id="selectedMission">No mission selected</h2>
+            <div class="game-info"><p>TIME <strong id="timer">00:00</strong></p><p>STAGE <strong id="stageNumber">-</strong></p><p id="syncStatus" class="small-text">Live Sync: Ready</p></div>
+            <div id="roleBanner" class="role-banner hidden"><div class="role-header"><span id="modeBadge" class="badge badge-solo">SOLO</span><strong id="roleName"></strong></div><p id="roleDescription" class="small-text"></p></div>
+            <h3>Stages</h3><div id="stageList" class="stage-list"></div>
             <div id="stageContent" class="hidden">
-                <h3 id="stageTitle">Stage 1</h3>
-                <p id="stageDescription"></p>
+                <div class="stage-intro"><p class="card-kicker">CURRENT CHALLENGE</p><h3 id="stageTitle">Stage 1</h3><p id="stageDescription"></p></div>
                 <p id="collabStatus" class="collab-status hidden"></p>
-
-                <div class="panel clue-panel">
-                    <h3>Clues &amp; Unlocked Evidence</h3>
-                    <div id="clueList"></div>
-                    <button onclick="showNextClue()" class="secondary-button">Reveal Hint</button>
-                    <p id="clueMessage" class="small-text"></p>
-                </div>
-
-                <label for="answerInput">Your Answer</label>
-                <input id="answerInput" type="text" placeholder="Enter your answer">
-
-                <button onclick="submitAnswer()" class="main-button">Submit Answer</button>
-                <p id="answerMessage" class="message"></p>
+                <div class="panel clue-panel"><p class="card-kicker">COLLECTED EVIDENCE</p><h3>Clues &amp; Unlocked Evidence</h3><div id="clueList"></div><button onclick="showNextClue()" class="secondary-button">Reveal Hint</button><p id="clueMessage" class="small-text"></p></div>
+                <label for="answerInput">Your Answer</label><input id="answerInput" type="text" placeholder="Enter your answer"><button onclick="submitAnswer()" class="main-button">Submit Answer <span>→</span></button><p id="answerMessage" class="message"></p>
             </div>
         </div>
-
-        <div class="panel">
-            <h3>Public API Investigation Tool (Open Library &amp; Wikidata)</h3>
-            <p class="small-text">
-                Αναζήτησε τίτλο βιβλίου (π.χ. <em>Twenty Thousand Leagues Under the Sea</em>),
-                συγγραφέα (π.χ. <em>Mary Shelley</em>) ή Wikidata ID (π.χ. <em>Q33977</em>).
-            </p>
-            <input id="searchInput" type="text" placeholder="e.g. Twenty Thousand Leagues Under the Sea, Mary Shelley, Q33977">
-            <button onclick="searchAPI()" class="main-button">Investigate</button>
-            <div id="searchResult" class="api-result"></div>
-        </div>
-
-        <div class="panel">
-            <h3>Shared Diary</h3>
-            <p>Add a note or share findings with your team (auto-syncs live).</p>
-            <input id="diaryInput" type="text" placeholder="Write a note">
-            <button onclick="addNote()" class="main-button">Add Note</button>
-            <ul id="diaryList"></ul>
-        </div>
+        <div class="panel"><p class="card-kicker">RESEARCH DESK</p><h3>Public API Investigation Tool</h3><p class="muted">Search Open Library and Wikidata by book title, author or Wikidata ID (e.g. Q33977).</p><div class="inline-search"><input id="searchInput" type="text" placeholder="e.g. Twenty Thousand Leagues Under the Sea, Mary Shelley, Q33977"><button onclick="searchAPI()" class="main-button">Investigate</button></div><div id="searchResult" class="api-result"></div></div>
+        <div class="panel"><p class="card-kicker">TEAM INTELLIGENCE</p><h3>Shared Diary</h3><p class="muted">Share notes and findings with your team. Updates sync live.</p><div class="inline-search"><input id="diaryInput" type="text" placeholder="Write a note"><button onclick="addNote()" class="main-button">Add Note</button></div><ul id="diaryList"></ul></div>
+        <button class="text-back" onclick="showPage('missionsPage')">← Back to missions</button>
     </section>
 
     <!-- Progress -->
-    <section id="progressPage" class="page hidden">
-        <h2>Team Progress</h2>
-
-        <div class="panel">
-            <h3>Overall Progress</h3>
-            <p id="progressText">0 of 4 stages completed</p>
-            <div class="progress-background">
-                <div id="progressBar" class="progress-bar"></div>
-            </div>
-        </div>
-
-        <div class="panel">
-            <h3>Mission Progress</h3>
-            <div id="missionProgress"></div>
-        </div>
+    <section id="progressPage" class="page content-page hidden">
+        <div class="page-heading"><p class="eyebrow">YOUR RECORD</p><h1>Team <span>Progress</span></h1><p>Every solved stage brings you closer to the final escape.</p></div>
+        <div class="panel"><p class="card-kicker">OVERALL COMPLETION</p><h2 id="progressText">0 of 4 stages completed</h2><div class="progress-background"><div id="progressBar" class="progress-bar"></div></div></div>
+        <div class="panel"><p class="card-kicker">MISSION BREAKDOWN</p><h3>Mission Progress</h3><div id="missionProgress"></div></div>
+        <button class="text-back" onclick="showPage('hubPage')">← Back to hub</button>
     </section>
-
 </main>
 
-<footer>
-    <p>
-        Escape Hub |
-        Version: <span id="version">Not connected</span> |
-        Branch: <span id="commit">Not connected</span>
-    </p>
-    <p id="backendStatus" class="small-text">Checking backend...</p>
-</footer>
-
+<footer><p>ESCAPE HUB <span class="footer-separator">/</span> Version <span id="version">Not connected</span> <span class="footer-separator">/</span> Branch <span id="commit">Not connected</span></p><p id="backendStatus" class="small-text">Checking backend...</p></footer>
 <script src="script.js"></script>
 </body>
 </html>
