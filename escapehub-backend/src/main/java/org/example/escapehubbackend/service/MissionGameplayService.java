@@ -1,5 +1,7 @@
 package org.example.escapehubbackend.service;
 
+import org.example.escapehubbackend.dto.HintRequest;
+import org.example.escapehubbackend.dto.HintResponse;
 import org.example.escapehubbackend.dto.PuzzleAttemptRequest;
 import org.example.escapehubbackend.dto.PuzzleAttemptResponse;
 import org.example.escapehubbackend.engine.MissionRuleEngine;
@@ -24,6 +26,9 @@ import java.util.List;
 @Service
 public class MissionGameplayService {
 
+    private static final long HINT_PENALTY_SECONDS = 30L;
+    private static final int HINT_SCORE_PENALTY = 50;
+
     private final MissionSessionRepository sessionRepository;
     private final PuzzleRepository puzzleRepository;
     private final DiaryEntryRepository diaryEntryRepository;
@@ -44,6 +49,75 @@ public class MissionGameplayService {
         this.userRepository = userRepository;
         this.teamRepository = teamRepository;
         this.ruleEngine = new MissionRuleEngine();
+    }
+
+    @Transactional
+    public HintResponse requestHint(Long sessionId, Long stageId, HintRequest request) {
+        MissionSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("MissionSession not found: " + sessionId));
+
+        Puzzle targetPuzzle = puzzleRepository.findById(stageId)
+                .orElseThrow(() -> new IllegalArgumentException("Puzzle/stage not found: " + stageId));
+
+        if (!targetPuzzle.getMissionId().equals(session.getMissionId())) {
+            throw new IllegalArgumentException("Stage does not belong to the active mission");
+        }
+
+        List<String> availableHints = targetPuzzle.getEffectiveHints();
+        String keyPrefix = (targetPuzzle.getId() != null ? targetPuzzle.getId() : targetPuzzle.getCode()) + ":";
+
+        int nextIndex = -1;
+        for (int i = 0; i < availableHints.size(); i++) {
+            String hintKey = keyPrefix + i;
+            if (!session.getUsedHints().contains(hintKey)) {
+                nextIndex = i;
+                break;
+            }
+        }
+
+        HintResponse response = new HintResponse();
+        response.setSessionId(session.getId());
+        response.setPuzzleId(targetPuzzle.getId());
+        response.setStageCode(targetPuzzle.getCode());
+        response.setTotalHintPenaltySeconds(session.getHintPenaltySeconds());
+        response.setTotalScorePenalty(session.getHintsUsed() * HINT_SCORE_PENALTY);
+
+        if (nextIndex < 0) {
+            response.setHint(null);
+            response.setHintNumber(availableHints.size());
+            response.setRemainingHints(0);
+            response.setExhausted(true);
+            response.setPenaltySecondsAdded(0L);
+            response.setScorePenalty(0);
+            response.setMessage("No more hints available for stage " + targetPuzzle.getCode() + ".");
+            return response;
+        }
+
+        String selectedHint = availableHints.get(nextIndex);
+        session.getUsedHints().add(keyPrefix + nextIndex);
+        session.setHintsUsed(session.getHintsUsed() + 1);
+        session.setHintPenaltySeconds(session.getHintPenaltySeconds() + HINT_PENALTY_SECONDS);
+
+        String authorName = resolveHintAuthor(request);
+        diaryEntryRepository.save(new DiaryEntry(
+                session.getTeamId(),
+                authorName,
+                "[" + targetPuzzle.getCode() + "] Hint #" + (nextIndex + 1) + ": " + selectedHint + " (+" + HINT_PENALTY_SECONDS + "s penalty)"
+        ));
+
+        sessionRepository.save(session);
+
+        int remaining = Math.max(0, availableHints.size() - (nextIndex + 1));
+        response.setHint(selectedHint);
+        response.setHintNumber(nextIndex + 1);
+        response.setRemainingHints(remaining);
+        response.setExhausted(remaining == 0);
+        response.setPenaltySecondsAdded(HINT_PENALTY_SECONDS);
+        response.setTotalHintPenaltySeconds(session.getHintPenaltySeconds());
+        response.setScorePenalty(HINT_SCORE_PENALTY);
+        response.setTotalScorePenalty(session.getHintsUsed() * HINT_SCORE_PENALTY);
+        response.setMessage("Hint #" + (nextIndex + 1) + " unlocked for " + targetPuzzle.getCode() + " (+" + HINT_PENALTY_SECONDS + "s penalty).");
+        return response;
     }
 
     @Transactional
@@ -99,7 +173,7 @@ public class MissionGameplayService {
                 diaryEntryRepository.save(new DiaryEntry(
                         session.getTeamId(),
                         authorName,
-                        "[" + targetPuzzle.getCode() + "] Το χρηματοκιβώτιο άνοιξε! Η αποστολή ολοκληρώθηκε."
+                        "[" + targetPuzzle.getCode() + "] ?? ?????????????? ??????! ? ???????? ????????????."
                 ));
             }
         } else if (!outcome.solved()
@@ -110,14 +184,14 @@ public class MissionGameplayService {
                 diaryEntryRepository.save(new DiaryEntry(
                         session.getTeamId(),
                         authorName,
-                        "[" + targetPuzzle.getCode() + "] Επιβεβαίωση κωδικού (" + afterContributors + "/"
-                                + requiredContributors + "). Αναμονή επιβεβαίωσης από συμπαίκτη!"
+                        "[" + targetPuzzle.getCode() + "] ??????????? ??????? (" + afterContributors + "/"
+                                + requiredContributors + "). ??????? ???????????? ??? ?????????!"
                 ));
-                feedbackMessage = "Σωστός κωδικός! Επιβεβαίωση " + afterContributors + "/"
-                        + requiredContributors + " — χρειάζεται επιβεβαίωση από έναν ακόμα συμπαίκτη.";
+                feedbackMessage = "?????? ???????! ??????????? " + afterContributors + "/"
+                        + requiredContributors + " ? ?????????? ??????????? ??? ???? ????? ?????????.";
             } else {
-                feedbackMessage = "Έχεις ήδη επιβεβαιώσει τον κωδικό (" + afterContributors + "/"
-                        + requiredContributors + "). Αναμονή από συμπαίκτη.";
+                feedbackMessage = "????? ??? ???????????? ??? ?????? (" + afterContributors + "/"
+                        + requiredContributors + "). ??????? ??? ?????????.";
             }
         }
 
@@ -147,6 +221,13 @@ public class MissionGameplayService {
         return session.getCollaborativeContributions().stream()
                 .filter(entry -> entry.startsWith(prefix))
                 .count();
+    }
+
+    private String resolveHintAuthor(HintRequest request) {
+        if (request != null && request.getAuthorName() != null && !request.getAuthorName().isBlank()) {
+            return request.getAuthorName().trim();
+        }
+        return resolveAuthorName(request != null ? request.getUserId() : null);
     }
 
     private String resolveAuthorName(Long userId) {

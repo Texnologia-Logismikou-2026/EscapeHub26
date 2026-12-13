@@ -15,6 +15,8 @@ public class MissionSessionResponse {
     private List<String> solvedPuzzles;
     private List<String> unlockedEvidence;
     private Set<String> collaborativeContributions;
+    private int hintsUsed;
+    private long hintPenaltySeconds;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
     private Long completionTimeSeconds;
@@ -31,89 +33,47 @@ public class MissionSessionResponse {
         dto.setSolvedPuzzles(session.getSolvedPuzzles());
         dto.setUnlockedEvidence(session.getUnlockedEvidence());
         dto.setCollaborativeContributions(session.getCollaborativeContributions());
+        dto.setHintsUsed(session.getHintsUsed());
+        dto.setHintPenaltySeconds(session.getHintPenaltySeconds());
         dto.setStartedAt(session.getStartedAt());
         dto.setCompletedAt(session.getCompletedAt());
         dto.setCompletionTimeSeconds(session.getCompletionTimeSeconds());
         return dto;
     }
 
-    public Long getId() {
-        return id;
-    }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
+    public Long getTeamId() { return teamId; }
+    public void setTeamId(Long teamId) { this.teamId = teamId; }
 
-    public Long getTeamId() {
-        return teamId;
-    }
+    public Long getMissionId() { return missionId; }
+    public void setMissionId(Long missionId) { this.missionId = missionId; }
 
-    public void setTeamId(Long teamId) {
-        this.teamId = teamId;
-    }
+    public SessionStatus getStatus() { return status; }
+    public void setStatus(SessionStatus status) { this.status = status; }
 
-    public Long getMissionId() {
-        return missionId;
-    }
+    public List<String> getSolvedPuzzles() { return solvedPuzzles; }
+    public void setSolvedPuzzles(List<String> solvedPuzzles) { this.solvedPuzzles = solvedPuzzles; }
 
-    public void setMissionId(Long missionId) {
-        this.missionId = missionId;
-    }
+    public List<String> getUnlockedEvidence() { return unlockedEvidence; }
+    public void setUnlockedEvidence(List<String> unlockedEvidence) { this.unlockedEvidence = unlockedEvidence; }
 
-    public SessionStatus getStatus() {
-        return status;
-    }
+    public Set<String> getCollaborativeContributions() { return collaborativeContributions; }
+    public void setCollaborativeContributions(Set<String> collaborativeContributions) { this.collaborativeContributions = collaborativeContributions; }
 
-    public void setStatus(SessionStatus status) {
-        this.status = status;
-    }
+    public int getHintsUsed() { return hintsUsed; }
+    public void setHintsUsed(int hintsUsed) { this.hintsUsed = hintsUsed; }
 
-    public List<String> getSolvedPuzzles() {
-        return solvedPuzzles;
-    }
+    public long getHintPenaltySeconds() { return hintPenaltySeconds; }
+    public void setHintPenaltySeconds(long hintPenaltySeconds) { this.hintPenaltySeconds = hintPenaltySeconds; }
 
-    public void setSolvedPuzzles(List<String> solvedPuzzles) {
-        this.solvedPuzzles = solvedPuzzles;
-    }
+    public LocalDateTime getStartedAt() { return startedAt; }
+    public void setStartedAt(LocalDateTime startedAt) { this.startedAt = startedAt; }
 
-    public List<String> getUnlockedEvidence() {
-        return unlockedEvidence;
-    }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
 
-    public void setUnlockedEvidence(List<String> unlockedEvidence) {
-        this.unlockedEvidence = unlockedEvidence;
-    }
-
-    public Set<String> getCollaborativeContributions() {
-        return collaborativeContributions;
-    }
-
-    public void setCollaborativeContributions(Set<String> collaborativeContributions) {
-        this.collaborativeContributions = collaborativeContributions;
-    }
-
-    public LocalDateTime getStartedAt() {
-        return startedAt;
-    }
-
-    public void setStartedAt(LocalDateTime startedAt) {
-        this.startedAt = startedAt;
-    }
-
-    public LocalDateTime getCompletedAt() {
-        return completedAt;
-    }
-
-    public void setCompletedAt(LocalDateTime completedAt) {
-        this.completedAt = completedAt;
-    }
-
-    public Long getCompletionTimeSeconds() {
-        return completionTimeSeconds;
-    }
-
-    public void setCompletionTimeSeconds(Long completionTimeSeconds) {
-        this.completionTimeSeconds = completionTimeSeconds;
-    }
+    public Long getCompletionTimeSeconds() { return completionTimeSeconds; }
+    public void setCompletionTimeSeconds(Long completionTimeSeconds) { this.completionTimeSeconds = completionTimeSeconds; }
 }
