@@ -18,7 +18,7 @@ public class MissionSessionController {
         this.missionSessionService = missionSessionService;
     }
 
-    @PostMapping
+    @PostMapping({"", "/start"})
     public ResponseEntity<MissionSessionResponse> startOrResumeSession(@RequestBody StartSessionRequest request) {
         MissionSessionResponse response = missionSessionService.startOrResumeSession(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
