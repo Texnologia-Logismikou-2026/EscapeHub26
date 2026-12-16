@@ -41,14 +41,23 @@ public class MissionSession {
     @Column(name = "contribution")
     private Set<String> collaborativeContributions = new HashSet<>();
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "mission_session_used_hints", joinColumns = @JoinColumn(name = "session_id"))
+    @Column(name = "hint_key")
+    private Set<String> usedHints = new HashSet<>();
+
+    @Column(nullable = false)
+    private int hintsUsed = 0;
+
+    @Column(nullable = false)
+    private long hintPenaltySeconds = 0L;
 
     @Column(nullable = false)
     private LocalDateTime startedAt;
 
     private LocalDateTime completedAt;
 
-
-    @ElementCollection(fetch = FetchType.EAGER) //helper
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "mission_session_unlocked_puzzles", joinColumns = @JoinColumn(name = "session_id"))
     @Column(name = "puzzle_id")
     private Set<Long> unlockedPuzzleIds = new HashSet<>();
@@ -69,15 +78,10 @@ public class MissionSession {
         return this.status == SessionStatus.COMPLETED;
     }
 
-
-
     public void completeSession(LocalDateTime timestamp) {
         this.status = SessionStatus.COMPLETED;
         this.completedAt = timestamp != null ? timestamp : LocalDateTime.now();
     }
-
-
-
 
     public Long getCompletionTimeSeconds() {
         if (startedAt == null || completedAt == null) {
@@ -91,23 +95,29 @@ public class MissionSession {
         return startedAt != null ? Math.max(0L, Duration.between(startedAt, end).getSeconds()) : 0L;
     }
 
+    public Set<String> getUsedHints() { return usedHints; }
+    public void setUsedHints(Set<String> usedHints) {
+        this.usedHints = usedHints != null ? usedHints : new HashSet<>();
+    }
+
+    public int getHintsUsed() { return hintsUsed; }
+    public void setHintsUsed(int hintsUsed) { this.hintsUsed = Math.max(0, hintsUsed); }
+
+    public long getHintPenaltySeconds() { return hintPenaltySeconds; }
+    public void setHintPenaltySeconds(long hintPenaltySeconds) {
+        this.hintPenaltySeconds = Math.max(0L, hintPenaltySeconds);
+    }
+
     public void setCollaborativeContributions(Set<String> collaborativeContributions) {
         this.collaborativeContributions = collaborativeContributions != null ? collaborativeContributions : new HashSet<>();
     }
 
+    public Set<String> getCollaborativeContributions() { return collaborativeContributions; }
 
-    public Set<String> getCollaborativeContributions() {
-        return collaborativeContributions;
-    }
-
-    public Set<Long> getUnlockedPuzzleIds() {
-        return unlockedPuzzleIds;
-    }
-
+    public Set<Long> getUnlockedPuzzleIds() { return unlockedPuzzleIds; }
     public void setUnlockedPuzzleIds(Set<Long> unlockedPuzzleIds) {
         this.unlockedPuzzleIds = unlockedPuzzleIds != null ? unlockedPuzzleIds : new HashSet<>();
     }
-
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -136,8 +146,4 @@ public class MissionSession {
 
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
-
-
-
-
 }

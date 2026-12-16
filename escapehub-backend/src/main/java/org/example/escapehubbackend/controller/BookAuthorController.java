@@ -9,11 +9,14 @@ import org.example.escapehubbackend.external.wikidata.PersonInfo;
 import org.example.escapehubbackend.external.wikidata.WikidataClient;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 @RestController
@@ -24,6 +27,7 @@ public class BookAuthorController {
 
     private final ExternalDataService externalDataService;
     private final WikidataClient wikidataClient;
+    private final Map<String, Map<String, Object>> investigateCache = new ConcurrentHashMap<>();
 
     public BookAuthorController(ExternalDataService externalDataService, WikidataClient wikidataClient) {
         this.externalDataService = externalDataService;
@@ -32,11 +36,20 @@ public class BookAuthorController {
 
     @GetMapping("/author")
     public ResponseEntity<?> findAuthor(@RequestParam String query) {
-        Optional<BookAuthorLink> result = externalDataService.findBookAuthor(query);
-        if (result.isEmpty()) {
-            return ResponseEntity.notFound().build();
+        try {
+            Optional<BookAuthorLink> result = externalDataService.findBookAuthor(query);
+            if (result.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(result.get());
+        } catch (ExternalApiException ex) {
+            return ResponseEntity.status(503).body(Map.of(
+                    "found", false,
+                    "fallback", true,
+                    "reason", ex.getReason().name(),
+                    "message", "Η εξωτερική υπηρεσία δεν είναι διαθέσιμη προσωρινά."
+            ));
         }
-        return ResponseEntity.ok(result.get());
     }
 
     @GetMapping("/investigate")
@@ -49,17 +62,23 @@ public class BookAuthorController {
             ));
         }
 
+        String cacheKey = trimmed.toLowerCase(Locale.ROOT);
+        Map<String, Object> cached = investigateCache.get(cacheKey);
+        if (cached != null) {
+            return ResponseEntity.ok(cached);
+        }
+
         try {
             String upper = trimmed.toUpperCase(Locale.ROOT);
             if (WIKIDATA_QID.matcher(upper).matches()) {
                 PersonInfo person = wikidataClient.getPerson(upper);
-                String placeOfBirth = safePlaceOfBirth(person.wikidataId());
 
                 Map<String, Object> body = new LinkedHashMap<>();
                 body.put("found", true);
                 body.put("source", "Wikidata");
                 body.put("query", upper);
-                body.put("person", toPersonMap(person, placeOfBirth));
+                body.put("person", buildEnrichedPersonMap(person));
+                investigateCache.put(cacheKey, body);
                 return ResponseEntity.ok(body);
             }
 
@@ -100,35 +119,50 @@ public class BookAuthorController {
 
             PersonInfo person = link.person();
             if (person != null) {
-                String placeOfBirth = safePlaceOfBirth(person.wikidataId());
-                body.put("person", toPersonMap(person, placeOfBirth));
+                body.put("person", buildEnrichedPersonMap(person));
             }
 
+            investigateCache.put(cacheKey, body);
             return ResponseEntity.ok(body);
         } catch (ExternalApiException ex) {
             return ResponseEntity.ok(Map.of(
                     "found", false,
-                    "message", "Σφάλμα εξωτερικού API (" + ex.getReason() + "): " + ex.getMessage()
+                    "fallback", true,
+                    "message", "Εφεδρική απάντηση (External API " + ex.getReason() + "): " + ex.getMessage()
             ));
         }
     }
 
-    private String safePlaceOfBirth(String wikidataId) {
-        try {
-            return wikidataClient.getPlaceOfBirthName(wikidataId).orElse(null);
-        } catch (ExternalApiException ex) {
-            return null;
-        }
+     @ExceptionHandler(RuntimeException.class)
+     public ResponseEntity<?> handleUnexpectedExternalFailure(RuntimeException ex) {
+        return ResponseEntity.ok(Map.of(
+                "found", false,
+                "fallback", true,
+                "message", "Ασφαλής εφεδρική απάντηση λόγω προσωρινού σφάλματος εξωτερικής υπηρεσίας."
+        ));
     }
 
-    private Map<String, Object> toPersonMap(PersonInfo person, String placeOfBirth) {
+    private Map<String, Object> buildEnrichedPersonMap(PersonInfo person) {
+        String id = person.wikidataId();
         Map<String, Object> map = new LinkedHashMap<>();
-        map.put("wikidataId", person.wikidataId());
+        map.put("wikidataId", id);
         map.put("name", person.name());
-        map.put("placeOfBirth", placeOfBirth);
+        map.put("placeOfBirth", safeCall(() -> wikidataClient.getPlaceOfBirthName(id).orElse(null)));
+        map.put("countryOfCitizenship", safeCall(() -> wikidataClient.getCountryOfCitizenshipName(id).orElse(null)));
+        map.put("birthYear", safeCall(() -> wikidataClient.getBirthYear(id).orElse(null)));
+        map.put("deathYear", safeCall(() -> wikidataClient.getDeathYear(id).orElse(null)));
+        map.put("notableWork", safeCall(() -> wikidataClient.getNotableWorkName(id).orElse(null)));
         map.put("fatherIds", person.fatherIds());
         map.put("motherIds", person.motherIds());
         map.put("spouseIds", person.spouseIds());
         return map;
+    }
+
+    private <T> T safeCall(Supplier<T> supplier) {
+        try {
+            return supplier.get();
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 }
