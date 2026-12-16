@@ -4,8 +4,10 @@ import org.example.escapehubbackend.model.MissionSession;
 import org.example.escapehubbackend.model.SessionStatus;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public class MissionSessionResponse {
     private Long id;
@@ -32,7 +34,12 @@ public class MissionSessionResponse {
         dto.setStatus(session.getStatus());
         dto.setSolvedPuzzles(session.getSolvedPuzzles());
         dto.setUnlockedEvidence(session.getUnlockedEvidence());
-        dto.setCollaborativeContributions(session.getCollaborativeContributions());
+        Set<String> publicContribs = session.getCollaborativeContributions() == null
+                ? Set.of()
+                : session.getCollaborativeContributions().stream()
+                .filter(entry -> entry != null && !entry.startsWith("part:"))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        dto.setCollaborativeContributions(publicContribs);
         dto.setHintsUsed(session.getHintsUsed());
         dto.setHintPenaltySeconds(session.getHintPenaltySeconds());
         dto.setStartedAt(session.getStartedAt());

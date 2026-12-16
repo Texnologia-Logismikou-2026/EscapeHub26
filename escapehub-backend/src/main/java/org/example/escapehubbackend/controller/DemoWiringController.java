@@ -42,7 +42,7 @@ public class DemoWiringController {
     public Map<String, String> test() {
         return Map.of(
                 "message", "Backend connected (Spring Boot + PostgreSQL)",
-                "version", "0.2.0",
+                "version", "0.3.0",
                 "branch", "main"
         );
     }
@@ -115,17 +115,17 @@ public class DemoWiringController {
             }
         }
 
-        RoleBriefing role = resolveRoleBriefing(teamId, userId);
+        List<Puzzle> puzzles = puzzleRepository.findByMissionId(missionId).stream()
+                .sorted(Comparator.comparing(Puzzle::getId))
+                .toList();
+
+        RoleBriefing role = resolveRoleBriefing(definition, puzzles, teamId, userId);
 
         Map<String, String> evidenceMap = evidenceById.entrySet().stream()
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
                         e -> e.getValue().title() + ": " + e.getValue().content()
                 ));
-
-        List<Puzzle> puzzles = puzzleRepository.findByMissionId(missionId).stream()
-                .sorted(Comparator.comparing(Puzzle::getId))
-                .toList();
 
         List<Object> result = new ArrayList<>();
         for (Puzzle puzzle : puzzles) {
@@ -149,7 +149,7 @@ public class DemoWiringController {
                 clues.add("[Co-op] Το αρχικό στοιχείο αυτού του σταδίου το κατέχει συμπαίκτης με άλλο ρόλο. Ζήτησέ του να το μοιραστεί στο Shared Diary!");
             }
             if (clues.isEmpty()) {
-                clues.add("Έλεγξε τα στοιχεία της αποστολής και το Shared Diary της ομάδας σου.");
+                clues.add("Έλεγξε τα ξεκλειδωμένα στοιχεία από προηγούμενα στάδια και το Shared Diary της ομάδας σου.");
             }
 
             int requiredContributors = puzzle.getType() == PuzzleType.COLLABORATIVE && role.teamSize() >= 2 ? 2 : 1;
@@ -163,6 +163,8 @@ public class DemoWiringController {
             item.put("clues", clues);
             item.put("requiredClues", puzzle.getRequiredClues() != null ? puzzle.getRequiredClues() : List.of());
             item.put("clueReward", puzzle.getClueReward());
+            item.put("rewardEvidenceId", puzzle.getClueReward());
+            item.put("hintsCount", puzzle.getEffectiveHints().size());
             item.put("finalStage", puzzle.isFinalStage());
             item.put("evidenceMap", evidenceMap);
             item.put("mode", role.mode());
@@ -177,13 +179,19 @@ public class DemoWiringController {
         return ResponseEntity.ok(result);
     }
 
-    private RoleBriefing resolveRoleBriefing(Long teamId, Long userId) {
+    private RoleBriefing resolveRoleBriefing(
+            MissionDefinition definition,
+            List<Puzzle> puzzles,
+            Long teamId,
+            Long userId
+    ) {
+        Set<String> allPuzzleCodes = puzzles.stream().map(Puzzle::getCode).collect(Collectors.toSet());
         if (teamId == null) {
-            return RoleBriefing.solo(1);
+            return RoleBriefing.solo(1, allPuzzleCodes);
         }
         Optional<Team> teamOpt = teamRepository.findById(teamId);
         if (teamOpt.isEmpty()) {
-            return RoleBriefing.solo(1);
+            return RoleBriefing.solo(1, allPuzzleCodes);
         }
         List<Long> memberIds = teamOpt.get().getMembers().stream()
                 .map(User::getId)
@@ -193,7 +201,7 @@ public class DemoWiringController {
 
         int teamSize = Math.max(1, memberIds.size());
         if (teamSize < 2 || userId == null) {
-            return RoleBriefing.solo(teamSize);
+            return RoleBriefing.solo(teamSize, allPuzzleCodes);
         }
 
         int idx = memberIds.indexOf(userId);
@@ -201,50 +209,92 @@ public class DemoWiringController {
             idx = 0;
         }
 
-        if (teamSize == 2) {
+        // Mission 2: Verne Cipher Vault (asymmetric Player A / Player B roles)
+        if (definition != null && "verne-cipher-vault".equals(definition.code())) {
             if (idx % 2 == 0) {
                 return new RoleBriefing(
                         "COOP", teamSize,
-                        "Αρχειονόμος Βιβλιοθήκης",
-                        "Κατέχεις τα αρχικά στοιχεία Open Library (Διαδρομές Α & Β). Μοιράσου τα ευρήματά σου στο Shared Diary και ζήτα τον κανόνα συνδυασμού από τον Ερευνητή.",
-                        Set.of("evidence-2", "evidence-3"),
-                        Set.of("puzzle-a", "puzzle-b", "puzzle-d")
+                        "Βιβλιοθηκονόμος (Player A)",
+                        "Κατέχεις τον Αρχικό Φάκελο (Στάδιο 1). Ερεύνησε Open Library & Wikidata στα Στάδια 1–3, μοιράσου τα έτη και τη χώρα στο Shared Diary και συντονίσου με τον Αναλυτή για το τελικό κλείδωμα.",
+                        Set.of("m2-evidence-1"),
+                        Set.of("m2-puzzle-1", "m2-puzzle-2", "m2-puzzle-3", "m2-puzzle-4")
                 );
             }
             return new RoleBriefing(
                     "COOP", teamSize,
-                    "Ιστορικός Ερευνητής",
-                    "Κατέχεις το Wikidata στοιχείο (Διαδρομή Γ) και το Ημερολόγιο με τον κανόνα του χρηματοκιβωτίου. Συντονίσου με τον Αρχειονόμο μέσω του Shared Diary.",
-                    Set.of("evidence-1", "evidence-4"),
-                    Set.of("puzzle-c", "puzzle-d")
+                    "Κρυπτοαναλυτής (Player B)",
+                    "Κατέχεις το Κρυπτογραφημένο Σημείωμα με τον κανόνα του τελικού κλειδώματος (ΧΩΡΑ-ΑΘΡΟΙΣΜΑ). Καθοδήγησε τον Βιβλιοθηκονόμο στο Shared Diary και υπέβαλε το συμπληρωματικό σου μέρος ή τον τελικό κωδικό.",
+                    Set.of("m2-evidence-2"),
+                    Set.of("m2-puzzle-4")
             );
         }
 
-        int slot = idx % 3;
-        if (slot == 0) {
+        // Mission 1: Encrypted Library
+        if (definition == null || "encrypted-library".equals(definition.code())) {
+            if (teamSize == 2) {
+                if (idx % 2 == 0) {
+                    return new RoleBriefing(
+                            "COOP", teamSize,
+                            "Αρχειονόμος Βιβλιοθήκης",
+                            "Κατέχεις τα αρχικά στοιχεία Open Library (Διαδρομές Α & Β). Μοιράσου τα ευρήματά σου στο Shared Diary και ζήτα τον κανόνα συνδυασμού από τον Ερευνητή.",
+                            Set.of("evidence-2", "evidence-3"),
+                            Set.of("puzzle-a", "puzzle-b", "puzzle-d")
+                    );
+                }
+                return new RoleBriefing(
+                        "COOP", teamSize,
+                        "Ιστορικός Ερευνητής",
+                        "Κατέχεις το Wikidata στοιχείο (Διαδρομή Γ) και το Ημερολόγιο με τον κανόνα του χρηματοκιβωτίου. Συντονίσου με τον Αρχειονόμο μέσω του Shared Diary.",
+                        Set.of("evidence-1", "evidence-4"),
+                        Set.of("puzzle-c", "puzzle-d")
+                );
+            }
+
+            int slot = idx % 3;
+            if (slot == 0) {
+                return new RoleBriefing(
+                        "COOP", teamSize,
+                        "Αρχειονόμος Βιβλιοθήκης",
+                        "Κατέχεις τα βιβλιογραφικά στοιχεία Open Library (Διαδρομές Α & Β). Μοιράσου τα στο Shared Diary.",
+                        Set.of("evidence-2", "evidence-3"),
+                        Set.of("puzzle-a", "puzzle-b", "puzzle-d")
+                );
+            }
+            if (slot == 1) {
+                return new RoleBriefing(
+                        "COOP", teamSize,
+                        "Ιστορικός Ερευνητής",
+                        "Κατέχεις τη Σφραγίδα Ταχυδρομείου Wikidata (Διαδρομή Γ). Συνεργάσου με την ομάδα στο Shared Diary.",
+                        Set.of("evidence-4"),
+                        Set.of("puzzle-c", "puzzle-d")
+                );
+            }
             return new RoleBriefing(
                     "COOP", teamSize,
-                    "Αρχειονόμος Βιβλιοθήκης",
-                    "Κατέχεις τα βιβλιογραφικά στοιχεία Open Library (Διαδρομές Α & Β). Μοιράσου τα στο Shared Diary.",
-                    Set.of("evidence-2", "evidence-3"),
-                    Set.of("puzzle-a", "puzzle-b", "puzzle-d")
+                    "Κρυπτογράφος",
+                    "Κατέχεις το Ημερολόγιο Γραφείου με τον τελικό κανόνα του χρηματοκιβωτίου. Καθοδήγησε την ομάδα για τον συνδυασμό των κλειδιών.",
+                    Set.of("evidence-1", "evidence-2"),
+                    Set.of("puzzle-d")
             );
         }
-        if (slot == 1) {
-            return new RoleBriefing(
-                    "COOP", teamSize,
-                    "Ιστορικός Ερευνητής",
-                    "Κατέχεις τη Σφραγίδα Ταχυδρομείου Wikidata (Διαδρομή Γ). Συνεργάσου με την ομάδα στο Shared Diary.",
-                    Set.of("evidence-4"),
-                    Set.of("puzzle-c", "puzzle-d")
-            );
+
+        // Generic fallback for any additional mission definitions
+        List<String> defaultEvIds = definition.evidence() == null ? List.of() : definition.evidence().stream()
+                .filter(MissionDefinition.EvidenceDefinition::unlockedByDefault)
+                .map(MissionDefinition.EvidenceDefinition::id)
+                .toList();
+        Set<String> assignedEvidence = new HashSet<>();
+        for (int i = 0; i < defaultEvIds.size(); i++) {
+            if (i % 2 == idx % 2) {
+                assignedEvidence.add(defaultEvIds.get(i));
+            }
         }
         return new RoleBriefing(
                 "COOP", teamSize,
-                "Κρυπτογράφος",
-                "Κατέχεις το Ημερολόγιο Γραφείου με τον τελικό κανόνα του χρηματοκιβωτίου. Καθοδήγησε την ομάδα για τον συνδυασμό των κλειδιών.",
-                Set.of("evidence-1", "evidence-2"),
-                Set.of("puzzle-d")
+                idx % 2 == 0 ? "Ερευνητής Πεδίου (Role A)" : "Αναλυτής Αρχείων (Role B)",
+                "Μοιραστείτε τα αρχικά σας στοιχεία στο Shared Diary για να λύσετε τη σειρά των γρίφων.",
+                assignedEvidence.isEmpty() ? null : assignedEvidence,
+                allPuzzleCodes
         );
     }
 
@@ -256,14 +306,14 @@ public class DemoWiringController {
             Set<String> visibleEvidenceIds,
             Set<String> recommendedPuzzles
     ) {
-        static RoleBriefing solo(int teamSize) {
+        static RoleBriefing solo(int teamSize, Set<String> allPuzzles) {
             return new RoleBriefing(
                     "SOLO",
                     teamSize,
                     "Ανεξάρτητος Ερευνητής (Solo)",
                     "Παίζεις μόνος — έχεις πρόσβαση σε όλα τα αρχικά στοιχεία και ανοίγεις το χρηματοκιβώτιο με μία επιβεβαίωση.",
                     null,
-                    Set.of("puzzle-a", "puzzle-b", "puzzle-c", "puzzle-d")
+                    allPuzzles
             );
         }
     }

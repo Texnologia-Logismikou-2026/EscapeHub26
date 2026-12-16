@@ -56,6 +56,10 @@ public class MissionGameplayService {
         MissionSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("MissionSession not found: " + sessionId));
 
+        if (session.isAbandoned()) {
+            throw new IllegalStateException("Mission session " + sessionId + " has been abandoned.");
+        }
+
         Puzzle targetPuzzle = puzzleRepository.findById(stageId)
                 .orElseThrow(() -> new IllegalArgumentException("Puzzle/stage not found: " + stageId));
 
@@ -173,25 +177,26 @@ public class MissionGameplayService {
                 diaryEntryRepository.save(new DiaryEntry(
                         session.getTeamId(),
                         authorName,
-                        "[" + targetPuzzle.getCode() + "] ?? ?????????????? ??????! ? ???????? ????????????."
+                        "[" + targetPuzzle.getCode() + "] Το χρηματοκιβώτιο άνοιξε! Η αποστολή ολοκληρώθηκε."
                 ));
             }
         } else if (!outcome.solved()
                 && targetPuzzle.getType() == PuzzleType.COLLABORATIVE
-                && afterContributors > 0
-                && afterContributors < requiredContributors) {
-            if (afterContributors > beforeContributors) {
+                && afterContributors > 0) {
+            if (afterContributors > beforeContributors && afterContributors < requiredContributors) {
                 diaryEntryRepository.save(new DiaryEntry(
                         session.getTeamId(),
                         authorName,
-                        "[" + targetPuzzle.getCode() + "] ??????????? ??????? (" + afterContributors + "/"
-                                + requiredContributors + "). ??????? ???????????? ??? ?????????!"
+                        "[" + targetPuzzle.getCode() + "] Επιβεβαίωση κωδικού (" + afterContributors + "/"
+                                + requiredContributors + "). Αναμονή επιβεβαίωσης από συμπαίκτη!"
                 ));
-                feedbackMessage = "?????? ???????! ??????????? " + afterContributors + "/"
-                        + requiredContributors + " ? ?????????? ??????????? ??? ???? ????? ?????????.";
+                feedbackMessage = "Σωστή υποβολή! Επιβεβαίωση " + afterContributors + "/"
+                        + requiredContributors + " — χρειάζεται επιβεβαίωση/συμπληρωματικό στοιχείο από συμπαίκτη.";
+            } else if (afterContributors >= requiredContributors) {
+                feedbackMessage = "Απαιτείται το συμπληρωματικό μέρος του κωδικού ή ο πλήρης κωδικός για να ολοκληρωθεί ο γρίφος.";
             } else {
-                feedbackMessage = "????? ??? ???????????? ??? ?????? (" + afterContributors + "/"
-                        + requiredContributors + "). ??????? ??? ?????????.";
+                feedbackMessage = "Έχεις ήδη καταχωρίσει τη συνεισφορά σου (" + afterContributors + "/"
+                        + requiredContributors + "). Αναμονή από συμπαίκτη.";
             }
         }
 
@@ -219,7 +224,7 @@ public class MissionGameplayService {
 
     private long countContributors(MissionSession session, String prefix) {
         return session.getCollaborativeContributions().stream()
-                .filter(entry -> entry.startsWith(prefix))
+                .filter(entry -> entry != null && entry.startsWith(prefix))
                 .count();
     }
 

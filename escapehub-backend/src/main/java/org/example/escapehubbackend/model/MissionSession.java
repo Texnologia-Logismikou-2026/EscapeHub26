@@ -78,8 +78,17 @@ public class MissionSession {
         return this.status == SessionStatus.COMPLETED;
     }
 
+    public boolean isAbandoned() {
+        return this.status == SessionStatus.ABANDONED;
+    }
+
     public void completeSession(LocalDateTime timestamp) {
         this.status = SessionStatus.COMPLETED;
+        this.completedAt = timestamp != null ? timestamp : LocalDateTime.now();
+    }
+
+    public void abandonSession(LocalDateTime timestamp) {
+        this.status = SessionStatus.ABANDONED;
         this.completedAt = timestamp != null ? timestamp : LocalDateTime.now();
     }
 

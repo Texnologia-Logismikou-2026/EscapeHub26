@@ -12,6 +12,8 @@ var seconds = 0;
 var revealedCluesByCode = {}; // puzzle.code -> number of clues revealed
 var isSyncing = false;
 var freshEvidence = {};   // evidence ids unlocked since the player last opened a stage
+var revealedHintsByCode = {}; // puzzle.code -> array of backend hints
+var exhaustedHintsByCode = {}; // puzzle.code -> boolean
 
 // -------------------- Persistence helpers --------------------
 function saveLocalState() {
@@ -735,23 +737,77 @@ function loadClues() {
         }
         list.appendChild(clue);
     }
+
+    var backendHints = revealedHintsByCode[stage.code] || [];
+    for (var h = 0; h < backendHints.length; h++) {
+        var hintEl = document.createElement("p");
+        hintEl.className = "small-text";
+        hintEl.textContent = "[Hint #" + (h + 1) + "] " + backendHints[h];
+        list.appendChild(hintEl);
+    }
+
     renderGameChrome();
 }
 
-function showNextClue() {
+async function showNextClue() {
     if (selectedMissionIndex === null) return;
     var stage = missions[selectedMissionIndex].stages[selectedStageIndex];
     var clues = stage.clues || [];
     var revealed = revealedCluesByCode[stage.code] || 0;
 
-    if (revealed >= clues.length) {
-        showMessage("clueMessage", "No more clues available.");
+    if (revealed < clues.length) {
+        revealedCluesByCode[stage.code] = revealed + 1;
+        loadClues();
+        showMessage("clueMessage", "Clue revealed.");
         return;
     }
 
-    revealedCluesByCode[stage.code] = revealed + 1;
-    loadClues();
-    showMessage("clueMessage", "Clue revealed.");
+    if (!currentSession) {
+        showMessage("clueMessage", "Start the mission first to request a hint.");
+        return;
+    }
+
+    var hintBtn = document.getElementById("hintButton");
+    if (hintBtn) hintBtn.disabled = true;
+
+    try {
+        var res = await fetch("/api/sessions/" + currentSession.id + "/stages/" + stage.id + "/hint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                userId: currentUser ? currentUser.id : null,
+                authorName: currentUser ? currentUser.username : null
+            })
+        });
+
+        if (!res.ok) {
+            showMessage("clueMessage", "Could not request hint from server.");
+            renderGameChrome();
+            return;
+        }
+
+        var data = await res.json();
+        if (data.hint) {
+            if (!revealedHintsByCode[stage.code]) revealedHintsByCode[stage.code] = [];
+            revealedHintsByCode[stage.code].push(data.hint);
+        }
+        if (data.exhausted) {
+            exhaustedHintsByCode[stage.code] = true;
+        }
+
+        var sRes = await fetch("/api/sessions/" + currentSession.id);
+        if (sRes.ok) {
+            currentSession = await sRes.json();
+            sessionsByMission[missions[selectedMissionIndex].id] = currentSession;
+        }
+
+        loadClues();
+        await loadDiary();
+        showMessage("clueMessage", data.message || "Hint unlocked.");
+    } catch (e) {
+        showMessage("clueMessage", "Failed to contact hint service.");
+        renderGameChrome();
+    }
 }
 
 // -------------------- Submit Answer (POST /api/sessions/{sessionId}/puzzles/{puzzleId}/attempt) --------------------
@@ -1242,7 +1298,7 @@ function renderCoopPanel(stage, req) {
     var text = document.createElement("p");
     text.className = "small-text";
     text.textContent = (stage.playerRoleDescription || "Each player sees different clues.") + (stage.mode === "COOP"
-        ? " Share your clues with your teammate, then each player submits the same code."
+        ? " Share your clues with your teammate, then each player submits their key part or confirms the full code."
         : " This stage needs " + req + " players. Share your team name so a teammate can join.");
     panel.appendChild(title);
     panel.appendChild(text);
@@ -1259,11 +1315,18 @@ function renderGameChrome() {
     var mission = missions[selectedMissionIndex];
     if (!mission) return;
     var stage = mission.stages[selectedStageIndex];
-    var used = 0;
-    mission.stages.forEach(function (s) { used += Math.max(0, (revealedCluesByCode[s.code] || 0) - 1); });
-    document.getElementById("hintCounter").textContent = used;
+    var localUsed = 0;
+    mission.stages.forEach(function (s) { localUsed += Math.max(0, (revealedCluesByCode[s.code] || 0) - 1); });
+    var backendUsedTotal = (currentSession && currentSession.hintsUsed != null) ? currentSession.hintsUsed : 0;
+    var penaltySec = (currentSession && currentSession.hintPenaltySeconds) ? currentSession.hintPenaltySeconds : 0;
+    var totalUsed = Math.max(localUsed, backendUsedTotal);
+    document.getElementById("hintCounter").textContent = penaltySec > 0 ? (totalUsed + " (+" + penaltySec + "s)") : totalUsed;
     if (stage) {
-        var left = Math.max(0, (stage.clues || []).length - (revealedCluesByCode[stage.code] || 0));
+        var localLeft = Math.max(0, (stage.clues || []).length - (revealedCluesByCode[stage.code] || 0));
+        var backendTotal = stage.hintsCount != null ? stage.hintsCount : 2;
+        var backendUsedStage = (revealedHintsByCode[stage.code] || []).length;
+        var backendLeft = exhaustedHintsByCode[stage.code] ? 0 : Math.max(0, backendTotal - backendUsedStage);
+        var left = localLeft + backendLeft;
         var hint = document.getElementById("hintButton");
         hint.disabled = left === 0;
         hint.textContent = left ? "Reveal Hint (" + left + " left)" : "No more hints";
@@ -1298,7 +1361,7 @@ async function deleteSession() {
 function leaveMission(mission, deleted) {
     if (deleted) {
         delete sessionsByMission[mission.id];
-        mission.stages.forEach(function (s) { delete revealedCluesByCode[s.code]; });
+        mission.stages.forEach(function (s) { delete revealedCluesByCode[s.code]; delete revealedHintsByCode[s.code]; delete exhaustedHintsByCode[s.code]; });
     }
     currentSession = null;
     selectedMissionIndex = null;
@@ -1333,7 +1396,7 @@ async function restartMission() {
         return;
     }
     delete sessionsByMission[missions[index].id];
-    missions[index].stages.forEach(function (s) { delete revealedCluesByCode[s.code]; });
+    missions[index].stages.forEach(function (s) { delete revealedCluesByCode[s.code]; delete revealedHintsByCode[s.code]; delete exhaustedHintsByCode[s.code]; });
     currentSession = null;
     selectMission(index);
 }
