@@ -11,6 +11,7 @@ var diaryNotes = [];
 var seconds = 0;
 var revealedCluesByCode = {}; // puzzle.code -> number of clues revealed
 var isSyncing = false;
+var freshEvidence = {};   // evidence ids unlocked since the player last opened a stage
 
 // -------------------- Persistence helpers --------------------
 function saveLocalState() {
@@ -373,6 +374,7 @@ async function loadMissions() {
                 id: m.id,
                 name: m.title,
                 description: m.description || "",
+                category: m.category, minPlayers: m.minPlayers, maxPlayers: m.maxPlayers,
                 stages: puzzles
             });
         }
@@ -403,10 +405,13 @@ function renderMissionList() {
         panel.className = "panel mission";
 
         var title = document.createElement("h3");
-        title.textContent = mission.name;
+        title.textContent = "Mission " + (i + 1) + ": " + mission.name;
 
         var description = document.createElement("p");
         description.textContent = mission.description;
+
+        var meta = document.createElement("p");
+        meta.textContent = [mission.category, totalStages + (totalStages === 1 ? " stage" : " stages"), mission.minPlayers ? (mission.minPlayers === mission.maxPlayers ? mission.minPlayers : mission.minPlayers + "-" + mission.maxPlayers) + (mission.maxPlayers === 1 ? " player" : " players") : ""].filter(Boolean).join(", ");
 
         var progress = document.createElement("p");
         progress.textContent = "Stages: " + solvedCount + "/" + totalStages +
@@ -422,6 +427,7 @@ function renderMissionList() {
 
         panel.appendChild(title);
         panel.appendChild(description);
+        panel.appendChild(meta);
         panel.appendChild(progress);
         panel.appendChild(button);
         list.appendChild(panel);
@@ -464,6 +470,8 @@ async function selectMission(index) {
         currentSession = await res.json();
         sessionsByMission[mission.id] = currentSession;
         selectedMissionIndex = index;
+        selectedStageIndex = 0;
+        freshEvidence = {};
 
         syncTimerFromSession(currentSession);
 
@@ -477,6 +485,7 @@ async function selectMission(index) {
         loadDiary();
         updateProgress();
         renderMissionList();
+        renderGameChrome();
         showPage("gamePage");
         updateTimer();
 
@@ -609,7 +618,8 @@ function loadStages() {
                 button.classList.add("recommended");
             }
         } else {
-            button.textContent = "Stage " + (i + 1) + ": " + stage.title + " - Locked";
+            var needs = stageNeeds(stages, stage).filter(function (n) { return !n.done; }).map(function (n) { return n.label; });
+            button.textContent = "Stage " + (i + 1) + ": " + stage.title + " - Locked" + (needs.length > 0 ? " (needs " + needs.join(", ") + ")" : "");
             button.disabled = true;
         }
 
@@ -631,6 +641,7 @@ function renderCollabStatus(stage) {
     if (stage.type !== "COLLABORATIVE" || req < 2) {
         el.classList.add("hidden");
         el.textContent = "";
+        document.getElementById("coopPanel").classList.add("hidden");
         return;
     }
 
@@ -643,6 +654,7 @@ function renderCollabStatus(stage) {
     } else {
         el.textContent = "Co-op Επιβεβαίωση: " + count + "/" + req + " — Απαιτείται υποβολή του σωστού κωδικού από 2 διαφορετικούς παίκτες.";
     }
+    renderCoopPanel(stage, req);
 }
 
 function openStage(index) {
@@ -668,8 +680,10 @@ function openStage(index) {
     showMessage("clueMessage", "");
 
     renderCollabStatus(stage);
+    renderDeps(stage, mission);
     loadStages();
     loadClues();
+    freshEvidence = {};
 }
 
 function loadClues() {
@@ -679,6 +693,7 @@ function loadClues() {
 
     var stage = missions[selectedMissionIndex].stages[selectedStageIndex];
     var allClues = (stage.clues || []).slice();
+    var briefingCount = allClues.length;
 
     // Also include unlocked evidence gathered from previous stages
     var unlockedEv = (currentSession && currentSession.unlockedEvidence) ? currentSession.unlockedEvidence : [];
@@ -687,7 +702,7 @@ function loadClues() {
         var evKey = unlockedEv[k];
         var evText = evMap[evKey] ? evMap[evKey] : ("Unlocked evidence: " + evKey);
         if (allClues.indexOf(evText) === -1) {
-            allClues.push("[Unlocked] " + evText);
+            allClues.push((freshEvidence[evKey] ? "[New] " : "[Unlocked] ") + evText);
         }
     }
 
@@ -695,27 +710,38 @@ function loadClues() {
 
     // Reveal first clue automatically so asymmetric Co-op briefing is visible immediately
     if (revealedCluesByCode[stage.code] == null) {
-        revealedCluesByCode[stage.code] = allClues.length > 0 ? 1 : 0;
+        revealedCluesByCode[stage.code] = briefingCount > 0 ? 1 : 0;
     }
-    var revealedCount = Math.min(revealedCluesByCode[stage.code], allClues.length);
+    var revealedCount = Math.min(revealedCluesByCode[stage.code], briefingCount);
     revealedCluesByCode[stage.code] = revealedCount;
 
     for (var i = 0; i < allClues.length; i++) {
         var clue = document.createElement("p");
         clue.id = "clue" + i;
-        if (i < revealedCount) {
+        if (i < revealedCount || i >= briefingCount) {
             clue.textContent = "Clue " + (i + 1) + ": " + allClues[i];
+            if (i < briefingCount && stage.mode === "COOP" && currentTeam) {
+                var share = document.createElement("button");
+                share.className = "secondary-button";
+                share.textContent = "Share";
+                share.style.marginLeft = "8px";
+                share.onclick = (function (text) {
+                    return function () { postDiaryText("[Clue, Stage " + (selectedStageIndex + 1) + "] " + text); };
+                })(allClues[i]);
+                clue.appendChild(share);
+            }
         } else {
             clue.textContent = "Clue " + (i + 1) + ": Hidden (click Reveal Hint)";
         }
         list.appendChild(clue);
     }
+    renderGameChrome();
 }
 
 function showNextClue() {
     if (selectedMissionIndex === null) return;
     var stage = missions[selectedMissionIndex].stages[selectedStageIndex];
-    var clues = stage._displayClues || [];
+    var clues = stage.clues || [];
     var revealed = revealedCluesByCode[stage.code] || 0;
 
     if (revealed >= clues.length) {
@@ -723,8 +749,8 @@ function showNextClue() {
         return;
     }
 
-    document.getElementById("clue" + revealed).textContent = "Clue " + (revealed + 1) + ": " + clues[revealed];
     revealedCluesByCode[stage.code] = revealed + 1;
+    loadClues();
     showMessage("clueMessage", "Clue revealed.");
 }
 
@@ -773,9 +799,11 @@ async function submitAnswer() {
 
         // Always refresh session state when solved OR when a collaborative contribution was recorded
         if (outcome.solved || outcome.collaborativeCount > 0) {
+            var before = currentSession;
             var sRes = await fetch("/api/sessions/" + currentSession.id);
             if (sRes.ok) {
                 currentSession = await sRes.json();
+                markFresh(before, currentSession);
                 sessionsByMission[mission.id] = currentSession;
                 syncTimerFromSession(currentSession);
             }
@@ -795,6 +823,7 @@ async function submitAnswer() {
             }
 
             renderCollabStatus(stage);
+            renderDeps(stage, mission);
             loadStages();
             loadClues();
             renderMissionList();
@@ -826,14 +855,20 @@ async function syncLiveState() {
     isSyncing = true;
     try {
         var mission = missions[selectedMissionIndex];
-        var prevCompleted = currentSession.status === "COMPLETED";
+        var prevCompleted = currentSession.status === "COMPLETED", prevSession = currentSession;
         var prevEvidenceCount = (currentSession.unlockedEvidence || []).length;
         var prevMode = mission.stages.length > 0 ? mission.stages[0].mode : null;
         var prevTeamSize = mission.stages.length > 0 ? mission.stages[0].teamSize : 1;
 
         var sRes = await fetch("/api/sessions/" + currentSession.id);
+        if (sRes.status === 404) {
+            alert("This mission was restarted or abandoned by a teammate.");
+            leaveMission(mission, true);
+            return;
+        }
         if (sRes.ok) {
             currentSession = await sRes.json();
+            markFresh(prevSession, currentSession);
             sessionsByMission[mission.id] = currentSession;
             if (currentSession.status === "COMPLETED") {
                 syncTimerFromSession(currentSession);
@@ -859,12 +894,14 @@ async function syncLiveState() {
             var activeStage = mission.stages[selectedStageIndex];
             renderCollabStatus(activeStage);
             if (newEvidenceCount !== prevEvidenceCount || newMode !== prevMode || newTeamSize !== prevTeamSize) {
+                renderDeps(activeStage, mission);
                 loadClues();
             }
         }
 
         if (!prevCompleted && currentSession.status === "COMPLETED") {
             showMessage("answerMessage", "Mission completed by your team! Time: " + document.getElementById("timer").textContent);
+            renderGameChrome();
         }
 
         await loadDiary();
@@ -1147,6 +1184,160 @@ function showMessage(elementId, message) {
     document.getElementById(elementId).textContent = message;
 }
 
+// -------------------- Dependencies, co-op panel, mission switcher --------------------
+// Evidence a stage gives when solved (field name depends on the puzzle DTO)
+function rewardOf(stage) {
+    return stage.rewardEvidenceId || stage.rewardClue || stage.rewardEvidence;
+}
+
+// What a stage needs first: [{ label, done }]
+function stageNeeds(stages, stage) {
+    var evidence = (currentSession && currentSession.unlockedEvidence) || [];
+    return (stage.requiredClues || []).map(function (id) {
+        var from = stages.findIndex(function (s) { return rewardOf(s) === id; });
+        return { label: from >= 0 ? "Stage " + (from + 1) : String((stage.evidenceMap || {})[id] || id).slice(0, 40), done: evidence.indexOf(id) !== -1 };
+    });
+}
+
+function renderDeps(stage, mission) {
+    var needs = stageNeeds(mission.stages, stage);
+    var reward = rewardOf(stage);
+    var opens = [];
+    mission.stages.forEach(function (s, i) {
+        if (reward && (s.requiredClues || []).indexOf(reward) !== -1) opens.push("Stage " + (i + 1));
+    });
+    document.getElementById("stageDeps").textContent = "Needs: " +
+        (needs.length ? needs.map(function (n) { return (n.done ? "✓ " : "○ ") + n.label; }).join(", ") : "nothing, start here") +
+        (opens.length ? "  |  Unlocks: " + opens.join(", ") : "");
+}
+
+// Flag evidence that appeared since the last session snapshot
+function markFresh(before, after) {
+    var old = (before && before.unlockedEvidence) || [];
+    (after.unlockedEvidence || []).forEach(function (id) {
+        if (old.indexOf(id) === -1) freshEvidence[id] = true;
+    });
+}
+
+function memberName(id) {
+    if (currentUser && String(currentUser.id) === id) return "You";
+    var found = ((currentTeam && currentTeam.members) || []).filter(function (m) {
+        return String(m.userId != null ? m.userId : m.id) === id;
+    })[0];
+    return found ? found.username : "Player " + id;
+}
+
+// Asymmetric co-op: role card plus one box per required player
+function renderCoopPanel(stage, req) {
+    var panel = document.getElementById("coopPanel");
+    var done = isStageCompleted(stage);
+    var ids = ((currentSession && currentSession.collaborativeContributions) || [])
+        .filter(function (c) { return c.indexOf(stage.id + ":") === 0; })
+        .map(function (c) { return c.substring(stage.id.toString().length + 1); });
+    panel.innerHTML = "";
+    panel.classList.remove("hidden");
+
+    var title = document.createElement("h3");
+    title.textContent = "Your role: " + (stage.playerRole || "Investigator");
+    var text = document.createElement("p");
+    text.className = "small-text";
+    text.textContent = (stage.playerRoleDescription || "Each player sees different clues.") + (stage.mode === "COOP"
+        ? " Share your clues with your teammate, then each player submits the same code."
+        : " This stage needs " + req + " players. Share your team name so a teammate can join.");
+    panel.appendChild(title);
+    panel.appendChild(text);
+    for (var i = 0; i < req; i++) {
+        var slot = document.createElement("p");
+        slot.className = "collab-status";
+        slot.textContent = i < ids.length ? "✓ " + memberName(ids[i]) : (done ? "✓ Confirmed" : "Waiting for a player...");
+        panel.appendChild(slot);
+    }
+}
+
+// Hint button label, hint counter, Restart label and the Mission 1 / Mission 2 switcher
+function renderGameChrome() {
+    var mission = missions[selectedMissionIndex];
+    if (!mission) return;
+    var stage = mission.stages[selectedStageIndex];
+    var used = 0;
+    mission.stages.forEach(function (s) { used += Math.max(0, (revealedCluesByCode[s.code] || 0) - 1); });
+    document.getElementById("hintCounter").textContent = used;
+    if (stage) {
+        var left = Math.max(0, (stage.clues || []).length - (revealedCluesByCode[stage.code] || 0));
+        var hint = document.getElementById("hintButton");
+        hint.disabled = left === 0;
+        hint.textContent = left ? "Reveal Hint (" + left + " left)" : "No more hints";
+    }
+    document.getElementById("restartButton").textContent =
+        currentSession && currentSession.status === "COMPLETED" ? "Play again" : "Restart";
+
+    var box = document.getElementById("missionSwitcher");
+    box.innerHTML = "";
+    box.classList.toggle("hidden", missions.length < 2);
+    missions.forEach(function (m, i) {
+        var button = document.createElement("button");
+        button.className = "stage-button" + (i === selectedMissionIndex ? " active-stage" : "");
+        button.textContent = "Mission " + (i + 1);
+        button.title = m.name;
+        button.onclick = function () { if (i !== selectedMissionIndex) selectMission(i); };
+        box.appendChild(button);
+    });
+}
+
+// -------------------- Abandon / Restart (needs DELETE /api/sessions/{id} on the backend) --------------------
+async function deleteSession() {
+    try {
+        var res = await fetch("/api/sessions/" + currentSession.id, { method: "DELETE" });
+        if (res.ok || res.status === 404) return "deleted";
+        return res.status === 405 ? "missing" : "error";
+    } catch (e) {
+        return "error";
+    }
+}
+
+function leaveMission(mission, deleted) {
+    if (deleted) {
+        delete sessionsByMission[mission.id];
+        mission.stages.forEach(function (s) { delete revealedCluesByCode[s.code]; });
+    }
+    currentSession = null;
+    selectedMissionIndex = null;
+    selectedStageIndex = 0;
+    freshEvidence = {};
+    document.getElementById("stageContent").classList.add("hidden");
+    showPage("missionsPage");
+}
+
+async function abandonMission() {
+    if (!currentSession || !confirm("Abandon this mission? Your team's progress on it will be deleted for everyone on the team.")) return;
+    var mission = missions[selectedMissionIndex];
+    isSyncing = true; // pause live sync while the session is deleted
+    var result = await deleteSession();
+    isSyncing = false;
+    if (result === "error") {
+        alert("Could not abandon the mission. Try again.");
+        return;
+    }
+    if (result === "missing") alert("The server has no delete endpoint yet, so you only left the mission. Your progress is still saved.");
+    leaveMission(mission, result === "deleted");
+}
+
+async function restartMission() {
+    if (!currentSession || !confirm("Restart this mission? Your team's progress, evidence and timer will be cleared.")) return;
+    var index = selectedMissionIndex;
+    isSyncing = true;
+    var result = await deleteSession();
+    isSyncing = false;
+    if (result !== "deleted") {
+        alert(result === "missing" ? "Restart needs a DELETE /api/sessions/{id} endpoint on the server." : "Could not restart the mission. Try again.");
+        return;
+    }
+    delete sessionsByMission[missions[index].id];
+    missions[index].stages.forEach(function (s) { delete revealedCluesByCode[s.code]; });
+    currentSession = null;
+    selectMission(index);
+}
+
 // -------------------- Init --------------------
 restoreLocalState();
 loadMissions();
@@ -1162,4 +1353,10 @@ document.addEventListener("click", function (event) {
     if (area && menu && !area.contains(event.target)) {
         menu.classList.add("hidden");
     }
+});
+
+[["answerInput", submitAnswer], ["diaryInput", addNote], ["searchInput", searchAPI]].forEach(function (pair) {
+    document.getElementById(pair[0]).addEventListener("keydown", function (e) {
+        if (e.key === "Enter") pair[1]();
+    });
 });
