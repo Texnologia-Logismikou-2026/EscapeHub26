@@ -26,3 +26,10 @@
 * **Πρόβλημα:** Στην αρχική διαμόρφωση του `git-commit-id-maven-plugin` προτάθηκαν παράμετροι (`generateGitPropertiesImplementation`, `failOnUnableToExtractInfo`) που δεν αναγνωρίζονταν από την έκδοση `9.2.0` στο Maven sync, ενώ στην εκτέλεση `.\mvnw` από PowerShell χρειάστηκε είσοδος στον φάκελο `escapehub-backend` και ορισμός του `JAVA_HOME` σε εγκατεστημένο JDK (`openjdk-25`).
 * **Πώς εντοπίστηκε & διορθώθηκε:** Τα σφάλματα εντοπίστηκαν στο **Problems** του IntelliJ και στο **Terminal** του PowerShell· αφαιρέθηκαν οι μη υποστηριζόμενες παράμετροι από το `<configuration>` του plugin, έγινε sync στο Maven και ορίστηκε το `$env:JAVA_HOME` στο `openjdk-25`.
 * **Επαλήθευση:** Τοπική εκτέλεση `.\mvnw test "-Dspring.profiles.active=h2"` με επιτυχή ολοκλήρωση (`BUILD SUCCESS`, 5/5 tests passed) και άνοιγμα του PR #24 (`Closes #18`).
+
+
+
+### 3. Hint system, mission progress analytics, error handling & legacy cleanup (Issue #47 / PR #50)
+* **Σκοπός χρήσης AI:** Διευκρίνιση απαιτήσεων, υλοποίηση σταδιακών hints με καταγραφή στο Shared Diary και ποινή χρόνου/σκορ, progress analytics ανά αποστολή, unit tests (`MissionGameplayHintTest`, `MissionProgressServiceTest`) και έλεγχος/καθαρισμός του legacy `BackendServer.java`.
+* **Εργαλείο / Μέλος:** Gemini (`giannhsMour`), 2026-12-13.
+* **Τρόπος επαλήθευσης:** Τοπικό build και εκτέλεση `.\mvnw test` (`BUILD SUCCESS`, 49 tests, 0 failures), έλεγχος `git status -s` και επιτυχής εκτέλεση `Backend CI` στο PR #50.
