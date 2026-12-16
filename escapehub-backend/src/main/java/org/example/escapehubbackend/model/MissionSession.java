@@ -46,10 +46,10 @@ public class MissionSession {
     @Column(name = "hint_key")
     private Set<String> usedHints = new HashSet<>();
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "integer default 0")
     private int hintsUsed = 0;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "bigint default 0")
     private long hintPenaltySeconds = 0L;
 
     @Column(nullable = false)
