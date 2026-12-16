@@ -110,14 +110,16 @@
     <section id="gamePage" class="page content-page hidden">
         <div class="page-heading"><p class="eyebrow">ACTIVE OPERATION</p><h1>Mission <span>Gameplay</span></h1><p>Study the evidence carefully. Every detail could matter.</p></div>
         <div class="panel game-main-panel">
+            <div id="missionSwitcher" class="stage-list"></div>
             <h2 id="selectedMission">No mission selected</h2>
-            <div class="game-info"><p>TIME <strong id="timer">00:00</strong></p><p>STAGE <strong id="stageNumber">-</strong></p><p id="syncStatus" class="small-text">Live Sync: Ready</p></div>
+            <div class="stage-list"><button id="restartButton" class="secondary-button" onclick="restartMission()">Restart</button><button class="secondary-button" onclick="abandonMission()">Abandon</button></div>
+            <div class="game-info"><p>TIME <strong id="timer">00:00</strong></p><p>STAGE <strong id="stageNumber">-</strong></p><p>HINTS USED <strong id="hintCounter">0</strong></p><p id="syncStatus" class="small-text">Live Sync: Ready</p></div>
             <div id="roleBanner" class="role-banner hidden"><div class="role-header"><span id="modeBadge" class="badge badge-solo">SOLO</span><strong id="roleName"></strong></div><p id="roleDescription" class="small-text"></p></div>
             <h3>Stages</h3><div id="stageList" class="stage-list"></div>
             <div id="stageContent" class="hidden">
-                <div class="stage-intro"><p class="card-kicker">CURRENT CHALLENGE</p><h3 id="stageTitle">Stage 1</h3><p id="stageDescription"></p></div>
-                <p id="collabStatus" class="collab-status hidden"></p>
-                <div class="panel clue-panel"><p class="card-kicker">COLLECTED EVIDENCE</p><h3>Clues &amp; Unlocked Evidence</h3><div id="clueList"></div><button onclick="showNextClue()" class="secondary-button">Reveal Hint</button><p id="clueMessage" class="small-text"></p></div>
+                <div class="stage-intro"><p class="card-kicker">CURRENT CHALLENGE</p><h3 id="stageTitle">Stage 1</h3><p id="stageDescription"></p><p id="stageDeps" class="small-text"></p></div>
+                <p id="collabStatus" class="collab-status hidden"></p><div id="coopPanel" class="panel hidden"></div>
+                <div class="panel clue-panel"><p class="card-kicker">COLLECTED EVIDENCE</p><h3>Clues &amp; Unlocked Evidence</h3><div id="clueList"></div><button id="hintButton" onclick="showNextClue()" class="secondary-button">Reveal Hint</button><p id="clueMessage" class="small-text"></p></div>
                 <label for="answerInput">Your Answer</label><input id="answerInput" type="text" placeholder="Enter your answer"><button onclick="submitAnswer()" class="main-button">Submit Answer <span>→</span></button><p id="answerMessage" class="message"></p>
             </div>
         </div>
