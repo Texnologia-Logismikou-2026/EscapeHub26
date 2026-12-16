@@ -10,8 +10,10 @@ import org.example.escapehubbackend.repository.MissionSessionRepository;
 import org.example.escapehubbackend.repository.PuzzleRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -32,6 +34,7 @@ public class MissionSessionService {
         this.puzzleRepository = puzzleRepository;
     }
 
+    @Transactional
     public MissionSessionResponse startOrResumeSession(StartSessionRequest request) {
         if (request == null || request.getTeamId() == null || request.getMissionId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "teamId and missionId are required");
@@ -49,6 +52,7 @@ public class MissionSessionService {
         return MissionSessionResponse.fromEntity(saved);
     }
 
+    @Transactional(readOnly = true)
     public MissionSessionResponse getSession(Long sessionId) {
         MissionSession session = missionSessionRepository.findById(sessionId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -58,6 +62,31 @@ public class MissionSessionService {
         return MissionSessionResponse.fromEntity(session);
     }
 
+    @Transactional
+    public MissionSessionResponse abandonSession(Long sessionId) {
+        MissionSession session = missionSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "MissionSession not found with id: " + sessionId
+                ));
+        if (!session.isAbandoned()) {
+            session.abandonSession(LocalDateTime.now());
+            session = missionSessionRepository.save(session);
+        }
+        return MissionSessionResponse.fromEntity(session);
+    }
+
+    @Transactional
+    public void deleteSession(Long sessionId) {
+        MissionSession session = missionSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "MissionSession not found with id: " + sessionId
+                ));
+        missionSessionRepository.delete(session);
+    }
+
+    @Transactional(readOnly = true)
     public MissionProgressResponse getMissionProgress(Long teamId, Long missionId) {
         if (teamId == null || missionId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "teamId and missionId are required");
@@ -98,7 +127,11 @@ public class MissionSessionService {
 
         List<String> solved = session.getSolvedPuzzles() != null ? session.getSolvedPuzzles() : List.of();
         List<String> evidence = session.getUnlockedEvidence() != null ? session.getUnlockedEvidence() : List.of();
-        int collabCount = session.getCollaborativeContributions() != null ? session.getCollaborativeContributions().size() : 0;
+        int collabCount = session.getCollaborativeContributions() != null
+                ? (int) session.getCollaborativeContributions().stream()
+                .filter(entry -> entry != null && !entry.startsWith("part:"))
+                .count()
+                : 0;
         int solvedCount = solved.size();
         int hintsUsed = session.getHintsUsed();
         long hintPenalty = session.getHintPenaltySeconds();
