@@ -1,26 +1,38 @@
 services:
-  escapehub-backend:
-    image: ghcr.io/Texnologia-Logismikou-2026/escapehub-backend:${IMAGE_TAG:-v0.2.0}
-    container_name: escapehub-backend
+  escapehub26:
+    image: ghcr.io/texnologia-logismikou-2026/escapehub26:${IMAGE_TAG:-v1.0.0}
+    container_name: escapehub26
     restart: unless-stopped
 
     ports:
       - "8080:8080"
 
+    depends_on:
+      postgres:
+        condition: service_healthy
+
     environment:
       JAVA_OPTS: ""
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/escapehub
+      SPRING_DATASOURCE_USERNAME: escapehub_user
+      SPRING_DATASOURCE_PASSWORD: escapehub_password
 
   postgres:
     image: postgres:16-alpine
     container_name: escapehub-postgres
+    restart: unless-stopped
+
     environment:
       POSTGRES_DB: escapehub
       POSTGRES_USER: escapehub_user
       POSTGRES_PASSWORD: escapehub_password
+
     ports:
       - "5432:5432"
+
     volumes:
       - escapehub_pgdata:/var/lib/postgresql/data
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U escapehub_user -d escapehub"]
       interval: 5s

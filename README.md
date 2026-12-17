@@ -1,47 +1,123 @@
 # EscapeHub26
-Running with Docker Compose
+1.OVERVIEW
+    Escapehub is a springboot application for a solo/coop web based puzzle game
 
-The backend can be started using a published Docker image from GitHub Container Registry (GHCR).
 
-Prerequisites
 
-Docker installed
+2.Prerequisites
+
+Docker desktop
 
 Docker Compose v2
 
-Access to the published image in GHCR
+Access to the published image in GitHub Container Registry(GHCR)
 
-Select the image version
+Local development
+-Jdk17
 
-Different setts of commands:
+-Maven
 
-Run:
+-an IDE such as IntelliJ IDEA,Visual studio ,etc
+
+3.Docker configuration
+3.1Docker IMAGE_TAG
+The default IMAGE_TAG:-v1.0.0
+
+To start the application open the terminal in the directory containing docker-compose.yml and execute:
+
+docker compose down -v
+
+docker compose pull
 
 docker compose up
 
-Docker Compose will pull the selected image from GHCR and start the backend.
+for different version configuration change the version.env to a valid version featured on the GHCR
 
-To run the application in the background:
+docker compose --env-file version.env pull
+docker compose --env-file version.env up -d
 
-docker compose up -d
+3.4 Verify application health
 
-Change the version
+Open:
 
-Update the IMAGE_TAG variable in version.env.
+http://localhost:8080/actuator/health
+3.4 Verify application health
 
-For example:
+Open:
 
-IMAGE_TAG=v0.3.0
+http://localhost:8080/actuator/health
 
-Then recreate the container:
+Or use:
 
-docker compose down
-docker compose up -d
+curl http://localhost:8080/actuator/health
 
-View logs
+Expected response:
 
-docker compose logs -f
+{
+"groups": ["liveness", "readiness"],
+"status": "UP"
+}
+
+A status of UP indicates that the application is healthy.
 
 Stop the application
 
-docker compose down
+docker compos
+e --env-file version.env down
+
+To remove containers and database volumes and start with a clean database:
+
+docker compose --env-file version.env down -v
+
+Warning: The -v option deletes persistent database data. Use it only when a fresh database is required.
+
+
+4.Troubleshooting
+
+4.1-GHCR image cannot be pulled
+
+If Docker reports denied or not found:
+
+Verify the image package name.
+
+Verify that the requested version tag exists in GitHub Packages.
+
+If the package is private, authenticate with a GitHub account that has access and a token with the required package-read permissions.
+
+For example:
+
+docker login ghcr.io
+
+Then retry:
+
+docker compose --env-file version.env pull
+
+4.2-Backend container is not running
+
+Check container status:
+
+docker compose --env-file version.env ps -a
+
+Check backend logs:
+
+docker compose --env-file version.env logs escapehub26 --tail 100
+
+Look for application startup errors, database connection failures or configuration problems.
+
+4.3-GHCR image cannot be pulled
+
+If Docker reports denied or not found:
+
+Verify the image package name.
+
+Verify that the requested version tag exists in GitHub Packages.
+
+If the package is private, authenticate with a GitHub account that has access and a token with the required package-read permissions.
+
+For example:
+
+docker login ghcr.io
+
+Then retry:
+
+docker compose --env-file version.env pull
