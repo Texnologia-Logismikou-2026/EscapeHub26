@@ -18,9 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Negative-case tests for /api/auth.
- * Current behaviour: singupController maps every IllegalArgumentException to 400.
- * Known gap (see docs/testing-report.md): duplicate register should ideally be 409
- * and wrong password 401.
+ * Duplicate register returns 409 Conflict, missing fields return 400 Bad Request,
+ * and wrong credentials on login return 401 Unauthorized.
  */
 class AuthControllerNegativeTest {
 
@@ -37,7 +36,7 @@ class AuthControllerNegativeTest {
     }
 
     @Test
-    void register_WhenUsernameAlreadyTaken_Returns400() throws Exception {
+    void register_WhenUsernameAlreadyTaken_Returns409() throws Exception {
         when(service.register(any()))
                 .thenThrow(new IllegalArgumentException("Username is already taken"));
 
@@ -46,7 +45,7 @@ class AuthControllerNegativeTest {
                         .content("""
                                 { "username": "alice", "email": "a@a.gr", "password": "secret" }
                                 """))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isConflict())
                 .andExpect(content().string(containsString("Username is already taken")));
     }
 
@@ -63,7 +62,7 @@ class AuthControllerNegativeTest {
     }
 
     @Test
-    void login_WhenPasswordIsWrong_Returns400() throws Exception {
+    void login_WhenPasswordIsWrong_Returns401() throws Exception {
         when(service.logIn(any()))
                 .thenThrow(new IllegalArgumentException("Invalid username or password"));
 
@@ -72,7 +71,7 @@ class AuthControllerNegativeTest {
                         .content("""
                                 { "username": "alice", "password": "wrong" }
                                 """))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isUnauthorized())
                 .andExpect(content().string(containsString("Invalid username or password")));
     }
 }

@@ -19,17 +19,26 @@ public class singupController {
 
     @PostMapping("/register")
     public ResponseEntity<authResponse> register(@RequestBody registerRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+        } catch (IllegalArgumentException ex) {
+            String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid registration request";
+            HttpStatus status = msg.toLowerCase().contains("already")
+                    ? HttpStatus.CONFLICT
+                    : HttpStatus.BAD_REQUEST;
+            return ResponseEntity.status(status)
+                    .body(new authResponse(msg, String.valueOf(status.value())));
+        }
     }
 
     @PostMapping("/login")
     public ResponseEntity<authResponse> login(@RequestBody loginRequest request) {
-        return ResponseEntity.ok(authService.logIn(request));
-    }
-
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<authResponse> handleAuthError(IllegalArgumentException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new authResponse(ex.getMessage(), "400"));
+        try {
+            return ResponseEntity.ok(authService.logIn(request));
+        } catch (IllegalArgumentException ex) {
+            String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid username or password";
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new authResponse(msg, "401"));
+        }
     }
 }

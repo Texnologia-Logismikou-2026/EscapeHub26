@@ -1,6 +1,6 @@
 services:
   escapehub-backend:
-    image: ghcr.io/texnologia-logismikou-2026/escapehub26:${IMAGE_TAG:-v0.2.0}
+    image: ghcr.io/texnologia-logismikou-2026/escapehub26:${IMAGE_TAG:-v1.0.0}
     container_name: escapehub-backend
     restart: unless-stopped
     depends_on:
