@@ -37,3 +37,9 @@ Stop the application:
 ```bash
 docker compose down
 ```
+## Documentation
+
+- [Οδηγός χρήστη](docs/user-guide.md)
+- [Αρχιτεκτονική & ERD](docs/architecture.md)
+- [API Reference](docs/api-reference.md)
+- [Testing Report](docs/testing-report.md)
