@@ -29,7 +29,9 @@ class MissionSessionControllerTest {
     void setUp() {
         gameplayService = Mockito.mock(MissionGameplayService.class);
         MissionGameplayController controller = new MissionGameplayController(gameplayService);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
     }
 
     @Test
@@ -46,7 +48,10 @@ class MissionSessionControllerTest {
                                 }
                                 """))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Puzzle FINAL_STAGE is locked. Bypass attempt rejected."))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
     }
 
     @Test

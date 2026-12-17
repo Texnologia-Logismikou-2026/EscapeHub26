@@ -3,7 +3,11 @@ import org.example.escapehubbackend.model.MissionSession;
 import org.example.escapehubbackend.model.Puzzle;
 import org.example.escapehubbackend.model.PuzzleType;
 import org.example.escapehubbackend.repository.MissionSessionRepository;
+import org.example.escapehubbackend.model.Team;
+import org.example.escapehubbackend.model.User;
 import org.example.escapehubbackend.repository.PuzzleRepository;
+import org.example.escapehubbackend.repository.TeamRepository;
+import org.example.escapehubbackend.repository.UserRepository;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,8 +41,36 @@ class mission2intTest {
     @Autowired
     private PuzzleRepository puzzleRepository;
 
+    @Autowired
+    private TeamRepository teamRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
     private MissionSession createSession(Long missionId) {
         MissionSession session = new MissionSession(1L, missionId);
+        return sessionRepository.saveAndFlush(session);
+    }
+
+    private MissionSession createCoopSession(Long missionId) {
+        User p1 = new User();
+        p1.setUsername("coop_test_p1_" + missionId);
+        p1.setEmail("coop_test_p1_" + missionId + "@escapehub.test");
+        p1.setPassword("Test123!");
+        p1 = userRepository.saveAndFlush(p1);
+
+        User p2 = new User();
+        p2.setUsername("coop_test_p2_" + missionId);
+        p2.setEmail("coop_test_p2_" + missionId + "@escapehub.test");
+        p2.setPassword("Test123!");
+        p2 = userRepository.saveAndFlush(p2);
+
+        Team team = new Team("coop-test-team-" + missionId, p1.getId());
+        team.getMembers().add(p1);
+        team.getMembers().add(p2);
+        team = teamRepository.saveAndFlush(team);
+
+        MissionSession session = new MissionSession(team.getId(), missionId);
         return sessionRepository.saveAndFlush(session);
     }
 
@@ -289,7 +321,7 @@ class mission2intTest {
 
         Long missionId = 2005L;
 
-        MissionSession session = createSession(missionId);
+        MissionSession session = createCoopSession(missionId);
 
         Puzzle finalPuzzle = createPuzzle(
                 missionId,

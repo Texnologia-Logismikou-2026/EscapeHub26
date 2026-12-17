@@ -152,8 +152,8 @@
       "id": "puzzle-d",
       "pathId": "path-final",
       "title": "Ο Κωδικός του Ψηφιακού Χρηματοκιβωτίου",
-      "type": "COMBINED_CORRELATION",
-      "prompt": "Συνδυάστε την πόλη (Κλειδί Γ) με τη διαφορά των δύο ετών (Κλειδί Α - Κλειδί Β) στη μορφή ΠΟΛΗ-ΔΙΑΦΟΡΑ.",
+      "type": "COLLABORATIVE_CORRELATION",
+      "prompt": "Συνδυάστε την πόλη (Κλειδί Γ) με τη διαφορά των δύο ετών (Κλειδί Α - Κλειδί Β) στη μορφή ΠΟΛΗ-ΔΙΑΦΟΡΑ. Σε Co-op (2+ παίκτες) απαιτείται επιβεβαίωση από 2 μέλη της ομάδας.",
       "apiSource": null,
       "requiredEvidenceIds": ["evidence-1", "evidence-5", "evidence-6", "evidence-7"],
       "unlockRule": {

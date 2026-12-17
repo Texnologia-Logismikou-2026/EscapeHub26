@@ -1,0 +1,157 @@
+{
+  "missionId": 2,
+  "code": "verne-cipher-vault",
+  "title": "Η Κρυπτογραφημένη Διαθήκη του Ιουλίου Βερν",
+  "category": "Κρυπτογραφία / Αλυσιδωτή Έρευνα",
+  "description": "Ακολουθήστε μια αλυσίδα τεσσάρων αλληλεξαρτώμενων σταδίων σε Open Library και Wikidata, όπου κάθε λύση αποκαλύπτει τα στοιχεία του επόμενου γρίφου, μέχρι το τελικό συνεργατικό κλείδωμα.",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "externalApis": [
+    "Open Library",
+    "Wikidata"
+  ],
+  "paths": [
+    {
+      "id": "stage-1",
+      "name": "Στάδιο 1: Το Χειρόγραφο της Σελήνης",
+      "description": "Εντοπισμός έτους έκδοσης μέσω Open Library για αποκάλυψη της πρώτης ταυτότητας.",
+      "puzzleIds": ["m2-puzzle-1"]
+    },
+    {
+      "id": "stage-2",
+      "name": "Στάδιο 2: Ο Γάλλος Οραματιστής",
+      "description": "Διασταύρωση υπηκοότητας (P27) και έτους γέννησης (P569) στο Wikidata.",
+      "puzzleIds": ["m2-puzzle-2"]
+    },
+    {
+      "id": "stage-3",
+      "name": "Στάδιο 3: Η Σκιά του Προμηθέα",
+      "description": "Εντοπισμός έτους θανάτου (P570) της δημιουργού στο Wikidata.",
+      "puzzleIds": ["m2-puzzle-3"]
+    },
+    {
+      "id": "stage-final",
+      "name": "Στάδιο 4: Ασύμμετρο Συνεργατικό Κλείδωμα",
+      "description": "Συνδυασμός στοιχείων από όλους τους ρόλους για το άνοιγμα της θυρίδας.",
+      "puzzleIds": ["m2-puzzle-4"]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "m2-evidence-1",
+      "title": "Αρχικός Φάκελος (Player A - Βιβλιοθηκονόμος)",
+      "content": "Βιβλίο-αφετηρία: 'From the Earth to the Moon'. Βρείτε το έτος πρώτης έκδοσης για να ξεκλειδώσετε τον κωδικό Wikidata του συγγραφέα.",
+      "pathId": "stage-1",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "m2-evidence-2",
+      "title": "Κρυπτογραφημένο Σημείωμα (Player B - Αναλυτής)",
+      "content": "Κανόνας Τελικού Κλειδώματος: Ο τελικός κωδικός έχει τη μορφή ΧΩΡΑ-ΑΘΡΟΙΣΜΑ (στα αγγλικά, π.χ. GREECE-2000), όπου ΧΩΡΑ είναι η υπηκοότητα του συγγραφέα του Σταδίου 2 και ΑΘΡΟΙΣΜΑ = (Έτος Έκδοσης Σταδίου 1) + (Έτος Θανάτου Σταδίου 3). Graded Hint 1: Ζητήστε από τον Player A τα 2 έτη. Graded Hint 2: Προσθέστε το 1865 με το έτος θανάτου του Σταδίου 3.",
+      "pathId": "stage-final",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "m2-evidence-3",
+      "title": "Αποκρυπτογραφημένο Στοιχείο 1 (Wikidata ID Συγγραφέα)",
+      "content": "Επιβεβαιωμένο έτος έκδοσης: 1865. Αποκαλύφθηκε νέο στοιχείο για το Στάδιο 2: Ο συγγραφέας αντιστοιχεί στην οντότητα Wikidata Q33977. Αναζητήστε τη χώρα υπηκοότητάς του (P27).",
+      "pathId": "stage-2",
+      "unlockedByDefault": false
+    },
+    {
+      "id": "m2-evidence-4",
+      "title": "Αποκρυπτογραφημένο Στοιχείο 2 (Wikidata ID Δημιουργού)",
+      "content": "Επιβεβαιωμένη χώρα υπηκοότητας: France (έτος γέννησης P569: 1828). Αποκαλύφθηκε νέο στοιχείο για το Στάδιο 3: Η δημιουργός του 'Frankenstein' αντιστοιχεί στο Wikidata ID Q47152. Βρείτε το έτος θανάτου της (P570).",
+      "pathId": "stage-3",
+      "unlockedByDefault": false
+    },
+    {
+      "id": "m2-evidence-5",
+      "title": "Αποκρυπτογραφημένο Στοιχείο 3 (Έτος Θανάτου)",
+      "content": "Επιβεβαιωμένο έτος θανάτου Q47152 (Mary Shelley): 1851. Όλα τα δεδομένα για το τελικό συνεργατικό κλείδωμα είναι πλέον διαθέσιμα!",
+      "pathId": "stage-final",
+      "unlockedByDefault": false
+    }
+  ],
+  "puzzles": [
+    {
+      "id": "m2-puzzle-1",
+      "pathId": "stage-1",
+      "title": "Το Ταξίδι στη Σελήνη (Open Library)",
+      "type": "API_YEAR_LOOKUP",
+      "prompt": "Ποιο είναι το έτος πρώτης έκδοσης του βιβλίου 'From the Earth to the Moon'; (Η λύση αποκαλύπτει τον κωδικό Wikidata του επόμενου σταδίου).",
+      "apiSource": {
+        "provider": "OPEN_LIBRARY",
+        "endpoint": "https://openlibrary.org/search.json?q=From+the+Earth+to+the+Moon",
+        "targetField": "first_publish_year",
+        "snapshotKey": "openlibrary-from-the-earth-to-the-moon"
+      },
+      "requiredEvidenceIds": ["m2-evidence-1"],
+      "unlockRule": {
+        "operator": "NONE",
+        "requiredSolvedPuzzles": []
+      },
+      "rewardEvidenceId": "m2-evidence-3",
+      "validationRule": "EXACT_NUMBER:1865"
+    },
+    {
+      "id": "m2-puzzle-2",
+      "pathId": "stage-2",
+      "title": "Η Υπηκοότητα του Οραματιστή (Wikidata P27)",
+      "type": "API_ENTITY_PROPERTY",
+      "prompt": "Με βάση το Wikidata ID Q33977 που αποκαλύφθηκε στο Στάδιο 1, ποια είναι η χώρα υπηκοότητάς του (ιδιότητα P27, στα αγγλικά);",
+      "apiSource": {
+        "provider": "WIKIDATA",
+        "endpoint": "https://www.wikidata.org/wiki/Special:EntityData/Q33977.json",
+        "targetField": "P27",
+        "snapshotKey": "wikidata-Q33977"
+      },
+      "requiredEvidenceIds": ["m2-evidence-3"],
+      "unlockRule": {
+        "operator": "AND",
+        "requiredSolvedPuzzles": ["m2-puzzle-1"]
+      },
+      "rewardEvidenceId": "m2-evidence-4",
+      "validationRule": "CASE_INSENSITIVE_TEXT:France"
+    },
+    {
+      "id": "m2-puzzle-3",
+      "pathId": "stage-3",
+      "title": "Το Τέλος της Δημιουργού (Wikidata P570)",
+      "type": "API_ENTITY_PROPERTY",
+      "prompt": "Με βάση το Wikidata ID Q47152 που αποκαλύφθηκε στο Στάδιο 2, ποιο έτος πέθανε (ιδιότητα P570);",
+      "apiSource": {
+        "provider": "WIKIDATA",
+        "endpoint": "https://www.wikidata.org/wiki/Special:EntityData/Q47152.json",
+        "targetField": "P570",
+        "snapshotKey": "wikidata-Q47152"
+      },
+      "requiredEvidenceIds": ["m2-evidence-4"],
+      "unlockRule": {
+        "operator": "AND",
+        "requiredSolvedPuzzles": ["m2-puzzle-2"]
+      },
+      "rewardEvidenceId": "m2-evidence-5",
+      "validationRule": "EXACT_NUMBER:1851"
+    },
+    {
+      "id": "m2-puzzle-4",
+      "pathId": "stage-final",
+      "title": "Η Ασύμμετρη Θυρίδα της Διαθήκης",
+      "type": "COLLABORATIVE_CORRELATION",
+      "prompt": "Συνδυάστε τα ευρήματα των δύο ρόλων (Player A & Player B) στη μορφή ΧΩΡΑ-ΑΘΡΟΙΣΜΑ, όπου ΧΩΡΑ = η χώρα υπηκοότητας του Σταδίου 2 και ΑΘΡΟΙΣΜΑ = Έτος Έκδοσης Σταδίου 1 + Έτος Θανάτου Σταδίου 3. Σε Co-op απαιτείται επιβεβαίωση από 2 παίκτες.",
+      "apiSource": null,
+      "requiredEvidenceIds": ["m2-evidence-2", "m2-evidence-3", "m2-evidence-4", "m2-evidence-5"],
+      "unlockRule": {
+        "operator": "AND",
+        "requiredSolvedPuzzles": ["m2-puzzle-1", "m2-puzzle-2", "m2-puzzle-3"]
+      },
+      "rewardEvidenceId": null,
+      "validationRule": "CASE_INSENSITIVE_TEXT:FRANCE-3716"
+    }
+  ],
+  "escapeCondition": {
+    "finalPuzzleId": "m2-puzzle-4",
+    "description": "Η αποστολή ολοκληρώνεται όταν λυθούν διαδοχικά τα στάδια 1, 2, 3 και επιβεβαιωθεί συνεργατικά ο τελικός κωδικός FRANCE-3716."
+  }
+}

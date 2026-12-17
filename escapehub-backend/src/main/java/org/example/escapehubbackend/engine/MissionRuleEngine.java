@@ -63,6 +63,10 @@ public class MissionRuleEngine {
             PuzzleAttemptContext context,
             LocalDateTime timestamp
     ) {
+        if (session.isAbandoned()) {
+            throw new IllegalStateException("Mission session " + session.getId() + " has been abandoned.");
+        }
+
         if (!isPuzzleUnlocked(session, targetPuzzle)) {
             throw new PuzzleLockedException("Puzzle " + targetPuzzle.getCode() + " is locked. Bypass attempt rejected.");
         }

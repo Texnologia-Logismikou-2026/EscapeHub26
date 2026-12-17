@@ -1,11 +1,10 @@
 package org.example.escapehubbackend.model;
 
-
 import jakarta.persistence.*;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-
 
 @Entity
 @Table(name="puzzles")
@@ -32,11 +31,15 @@ public class Puzzle {
 
     private boolean finalStage;
 
-
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "puzzle_required_clues", joinColumns = @JoinColumn(name = "puzzle_id"))
     @Column(name = "clue")
     private List<String> requiredClues = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "puzzle_hints", joinColumns = @JoinColumn(name = "puzzle_id"))
+    @Column(name = "hint_text", length = 1000)
+    private List<String> hints = new ArrayList<>();
 
     public Puzzle() {}
 
@@ -49,6 +52,22 @@ public class Puzzle {
         this.clueReward = clueReward;
         this.finalStage = finalStage;
         this.requiredClues = requiredClues != null ? requiredClues : new ArrayList<>();
+    }
+
+    public Puzzle(Long missionId, String code, PuzzleType type, String expectedAnswer,
+                  String clueReward, boolean finalStage) {
+        this(missionId, code, type, expectedAnswer, clueReward, finalStage, new ArrayList<>());
+    }
+
+    public List<String> getEffectiveHints() {
+        if (hints != null && !hints.isEmpty()) {
+            return hints;
+        }
+        String label = (code != null && !code.isBlank()) ? code : "this stage";
+        return List.of(
+                "Examine the clues and details related to " + label + " carefully.",
+                "Check required evidence or teammate actions needed for " + label + "."
+        );
     }
 
     public Long getId() { return id; }
@@ -77,13 +96,12 @@ public class Puzzle {
         this.requiredClues = requiredClues != null ? requiredClues : new ArrayList<>();
     }
 
-    public Puzzle(Long missionId, String code, PuzzleType type, String expectedAnswer,
-                  String clueReward, boolean finalStage) {
-        this(missionId, code, type, expectedAnswer, clueReward, finalStage, new ArrayList<>());
-    }
-
-    public void setRequiredClues(java.util.Collection<String> requiredClues) {
+    public void setRequiredClues(Collection<String> requiredClues) {
         this.requiredClues = requiredClues != null ? new ArrayList<>(requiredClues) : new ArrayList<>();
     }
 
+    public List<String> getHints() { return hints; }
+    public void setHints(List<String> hints) {
+        this.hints = hints != null ? new ArrayList<>(hints) : new ArrayList<>();
+    }
 }
