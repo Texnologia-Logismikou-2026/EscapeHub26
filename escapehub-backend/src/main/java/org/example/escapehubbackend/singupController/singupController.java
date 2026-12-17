@@ -22,8 +22,12 @@ public class singupController {
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
         } catch (IllegalArgumentException ex) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(new authResponse(ex.getMessage(), "409"));
+            String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid registration request";
+            HttpStatus status = msg.toLowerCase().contains("already")
+                    ? HttpStatus.CONFLICT
+                    : HttpStatus.BAD_REQUEST;
+            return ResponseEntity.status(status)
+                    .body(new authResponse(msg, String.valueOf(status.value())));
         }
     }
 
@@ -32,8 +36,9 @@ public class singupController {
         try {
             return ResponseEntity.ok(authService.logIn(request));
         } catch (IllegalArgumentException ex) {
+            String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid username or password";
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new authResponse(ex.getMessage(), "401"));
+                    .body(new authResponse(msg, "401"));
         }
     }
 }

@@ -26,3 +26,12 @@
 * **Πρόβλημα:** Στην αρχική διαμόρφωση του `git-commit-id-maven-plugin` προτάθηκαν παράμετροι (`generateGitPropertiesImplementation`, `failOnUnableToExtractInfo`) που δεν αναγνωρίζονταν από την έκδοση `9.2.0` στο Maven sync, ενώ στην εκτέλεση `.\mvnw` από PowerShell χρειάστηκε είσοδος στον φάκελο `escapehub-backend` και ορισμός του `JAVA_HOME` σε εγκατεστημένο JDK (`openjdk-25`).
 * **Πώς εντοπίστηκε & διορθώθηκε:** Τα σφάλματα εντοπίστηκαν στο **Problems** του IntelliJ και στο **Terminal** του PowerShell· αφαιρέθηκαν οι μη υποστηριζόμενες παράμετροι από το `<configuration>` του plugin, έγινε sync στο Maven και ορίστηκε το `$env:JAVA_HOME` στο `openjdk-25`.
 * **Επαλήθευση:** Τοπική εκτέλεση `.\mvnw test "-Dspring.profiles.active=h2"` με επιτυχή ολοκλήρωση (`BUILD SUCCESS`, 5/5 tests passed) και άνοιγμα του PR #24 (`Closes #18`).
+
+
+## Sprint 3
+
+### 2. Hint system, mission progress analytics, error handling & legacy cleanup (Issue #47 / PR #50)
+* **Τι πρότεινε το AI:** Σχεδιασμός και υλοποίηση σταδιακών hints με καταγραφή στο Shared Diary και ποινή χρόνου/σκορ, progress analytics ανά αποστολή και ομάδα, unit tests (`MissionGameplayHintTest`, `MissionProgressServiceTest`) και έλεγχος/καθαρισμός του legacy `BackendServer.java`.
+* **Πρόβλημα / Έλεγχος:** Επιβεβαιώθηκε ότι δεν υπήρχαν hardcoded τοπικές διαδρομές στο `src/main` ούτε εξαρτήσεις από το `BackendServer.java`, ενώ κατά την ενημέρωση του log από το Terminal προέκυψαν σφάλματα parser επειδή επικολλήθηκαν γραμμές markdown απευθείας στο PowerShell.
+* **Πώς εντοπίστηκε & διορθώθηκε:** Τα σφάλματα στο PowerShell φάνηκαν άμεσα στο τερματικό, οπότε η καταχώρηση προστέθηκε απευθείας στον επεξεργαστή του αρχείου `AI_USAGE_LOG.md` και έγινε commit από το Git.
+* **Επαλήθευση:** Τοπική εκτέλεση `.\mvnw test` (`BUILD SUCCESS`), έλεγχος `git status -s` και επιτυχής εκτέλεση `Backend CI` στο PR #50.
