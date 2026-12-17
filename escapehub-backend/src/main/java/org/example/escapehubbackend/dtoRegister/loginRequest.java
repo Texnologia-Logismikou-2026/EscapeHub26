@@ -10,7 +10,7 @@ public class loginRequest {
     public loginRequest(){}
     public loginRequest(String email, String pass){
         this.email=email;
-        this.pass=email;
+        this.pass=pass;
     }
 
     public String getPass() {

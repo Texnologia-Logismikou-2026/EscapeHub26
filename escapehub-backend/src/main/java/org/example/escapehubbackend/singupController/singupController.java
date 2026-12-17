@@ -28,10 +28,21 @@ public class singupController {
 
     @PostMapping("/register")
     public ResponseEntity<authResponse> register(@RequestBody registerRequest request, HttpEntity<Object> httpEntity){
+       try{
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+       }catch (IllegalArgumentException ex){
+           return ResponseEntity.status(HttpStatus.CONFLICT).build();
+       }
+
     }
     @PostMapping("/login")
     public ResponseEntity<authResponse> login(@RequestBody loginRequest request){
-        return ResponseEntity.ok(authService.logIn(request));
+
+        try {
+            return ResponseEntity.ok(authService.logIn(request));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
     }
 }

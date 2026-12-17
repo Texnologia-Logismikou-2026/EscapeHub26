@@ -9,7 +9,7 @@ public class registerRequest {
     public registerRequest(){}
     public registerRequest(String email,String pass,String name){
         this.email=email;
-        this.pass=email;
+        this.pass=pass;
         this.name=name;
     }
 

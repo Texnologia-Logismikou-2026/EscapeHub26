@@ -86,7 +86,6 @@ public class MissionGameplayService {
         List<String> unlockedCodes = outcome.newlyUnlockedPuzzles().stream()
                 .map(Puzzle::getCode)
                 .toList();
-
         return new PuzzleAttemptResponse(
                 outcome.solved(),
                 outcome.alreadySolved(),

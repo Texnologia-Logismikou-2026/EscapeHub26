@@ -26,6 +26,7 @@ public class authService {
         user.setUsername(request.getName());
         user.setEmail(request.getEmail());
         user.setPassword(request.getPass());
+        userRepository.save(user);
         return new authResponse("user registered","200");
     }
     public authResponse logIn(loginRequest loginRequest){                                                  //auth response on log in
